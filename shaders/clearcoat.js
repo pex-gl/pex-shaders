@@ -59,7 +59,7 @@ fn getClearcoatNormalTextured(
   let texCoord = getTextureCoordinatesTransformed(*data, texCoordIndex, texCoordTransform);
 
   var normalMap = textureSample(tex, texSampler, texCoord).xyz * 2.0 - 1.0;
-  normalMap.y *= textureScale;
+  normalMap = vec3f(normalMap.xy * textureScale, normalMap.z);
   normalMap = normalize(normalMap);
 
   let N = normalize(data.normalView);

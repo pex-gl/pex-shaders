@@ -9,6 +9,10 @@
 
 // uSheenColor: gltf assumes sRGB color, not linear
 // uSheenColorTexture: assumes sRGB color, not linear
+/**
+ * @type {string}
+ * @alias module:shaders.sheenColor
+ */
 export default /* wgsl */ `
 // USE_SHEEN_ROUGHNESS_FROM_MAIN_TEXTURE, DEPTH_PASS_ONLY and
 // DEPTH_PRE_PASS_ONLY are expected to be declared as \`override\` bool by the

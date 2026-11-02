@@ -73,7 +73,7 @@
  *   - Abs(centerSample.CoC))` — the factor of two deliberately not carried over,
  *       see below), the ring occlusion measured by weight rather than by sample
  *       count (`ringOpacity`, and the early return on a ring that carries none
- *       — see `occluding` in {@link gather} for why the count is the wrong
+ *       — see `occluding` in `gather` for why the count is the wrong
  *       measure), a tile carrying each field's smallest radius alongside its
  *       largest with a sentinel for a field it does not hold (`InitMinMaxTile`,
  *       `BIG_NUMBER` 1200), and the ring count scaled by how uniform the tile
@@ -140,14 +140,14 @@
  *       badly. Rounding the level up closes the same gap. The near field keeps
  *       FidelityFX's half pixel (`rangeThreshNear`). The far field takes a
  *       whole one where they take none, which the clamp below forces: see
- *       `DOF_FAR_FEATHER` in {@link gather}.
+ *       `DOF_FAR_FEATHER` in `gather`.
  * - **Adaptive sampling runs the other way.** HDRP's mechanism is
  *   `lerp(AdaptiveSamplingWeights.xy, minRadius / maxRadius)`, and the pipeline
  *   packs that vector as `(min(w, 1), max(w, 1))` with `w` defaulting to 0.75 —
  *   so by default a mixed tile gets _fewer_ samples and only a uniform one can
  *   be given more. This spends the extra rings on the mixed tile instead, which
  *   is where the near coverage measurably follows the tile grid. See
- *   `DOF_RING_SCALE` in {@link gather} for the numbers and the caveat. The
+ *   `DOF_RING_SCALE` in `gather` for the numbers and the caveat. The
  *   direction only matters because the cap binds, above.
  * - **The far field carries no edge expansion.** Both this and FidelityFX
  *   normalise the far field in the gather (`ffTarget = acc.prevBucket.color /
@@ -167,9 +167,7 @@
  *   sharp image nor a half-resolution gather describes it, at the cost of not
  *   being a fixed kernel.
  *
- * @type {object}
- * @name depthOfField
- * @static
+ * @namespace module:shaders.depthOfField
  */
 
 /**
@@ -177,7 +175,8 @@
  * gather needs — that pass works from a prefiltered circle of confusion and
  * never touches depth.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.depthOfField.common
  */
 const common = /* wgsl */ `
 struct DepthOfFieldParams {
@@ -234,9 +233,10 @@ struct DepthOfFieldParams {
 
 /**
  * Linear depth, in the millimetres the thin lens model works in. Requires
- * {@link common} and `depthRead`.
+ * `common` and `depthRead`.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.depthOfField.depth
  */
 const depth = /* wgsl */ `
 fn dofDepth(
@@ -251,10 +251,11 @@ fn dofDepth(
 `;
 
 /**
- * Circle of confusion from depth, under either model. Requires {@link common},
- * and {@link depth} for the callers that read it off the depth buffer.
+ * Circle of confusion from depth, under either model. Requires `common`,
+ * and `depth` for the callers that read it off the depth buffer.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.depthOfField.coc
  */
 const coc = /* wgsl */ `
 override USE_DOF_PHYSICAL: bool = true;
@@ -309,9 +310,10 @@ fn dofCoC(depth: f32, focusDistance: f32, params: DepthOfFieldParams) -> f32 {
 
 /**
  * Autofocus: the distance the frame focuses at, read off a screen point.
- * Requires {@link common} and {@link depth}.
+ * Requires `common` and `depth`.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.depthOfField.focus
  */
 const focus = /* wgsl */ `
 fn dofMedian5(taps: array<f32, 5>) -> f32 {
@@ -352,10 +354,11 @@ fn dofFocusDistance(
 
 /**
  * Temporal resolve of the circle of confusion, which a jittered raster needs
- * before anything prefilters it. Requires {@link common}, {@link depth} and
- * {@link coc}.
+ * before anything prefilters it. Requires `common`, `depth` and
+ * `coc`.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.depthOfField.resolve
  */
 const resolve = /* wgsl */ `
 // The range of circles of confusion the pixel's immediate neighbourhood covers.
@@ -422,7 +425,8 @@ fn dofResolveCoC(
  * filter over colour and a circle of confusion that are already computed.
  * Requires `math.saturate`.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.depthOfField.downsample
  */
 const downsample = /* wgsl */ `
 // How much a texel belongs with the one that will represent its block.
@@ -488,10 +492,11 @@ fn dofDownsample(tex: texture_2d<f32>, texSampler: sampler, texCoord: vec2f) -> 
 
 /**
  * Half-resolution colour and circle of confusion in one texture. Requires
- * {@link common}, {@link depth}, {@link coc}, {@link downsample}, `math.saturate`,
+ * `common`, `depth`, `coc`, `downsample`, `math.saturate`,
  * `luma` and `threshold`.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.depthOfField.prefilter
  */
 const prefilter = /* wgsl */ `
 // The four full-resolution texels that fall under one half-resolution texel.
@@ -601,9 +606,10 @@ fn dofPrefilter(
 
 /**
  * The coarse grid that bounds the near field's search, and its dilation.
- * Standalone, like {@link downsample}.
+ * Standalone, like `downsample`.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.depthOfField.tiles
  */
 const tiles = /* wgsl */ `
 override DOF_TILE_SIZE: i32 = 8;
@@ -635,9 +641,10 @@ fn dofTileCoC(coc: f32) -> vec4f {
 
 /**
  * The two fields, each gathered over the span it actually needs. Requires
- * {@link common}, `math.PI`, `math.TWO_PI` and `math.saturate`.
+ * `common`, `math.PI`, `math.TWO_PI` and `math.saturate`.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.depthOfField.gather
  */
 const gather = /* wgsl */ `
 // A cap on the rings, not the ring count. One ring per pixel of radius is what
@@ -1247,7 +1254,8 @@ fn dofGather(
  * The near field's post filter: a median that rejects the speckle a dithered
  * gather leaves along a silhouette. Requires `luma`.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.depthOfField.postFilter
  */
 const postFilter = /* wgsl */ `
 // Below this a texel carries no foreground worth speaking of, and its colour
@@ -1355,9 +1363,10 @@ fn dofFilterNear(tex: texture_2d<f32>, texSampler: sampler, texCoord: vec2f, tex
 
 /**
  * The two fields over the sharp image, at full resolution, and the debug view.
- * Requires {@link common} and `math.saturate`.
+ * Requires `common` and `math.saturate`.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.depthOfField.composite
  */
 const composite = /* wgsl */ `
 override USE_DOF_CHROMATIC_ABERRATION: bool = false;

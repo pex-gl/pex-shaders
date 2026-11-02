@@ -1,3 +1,7 @@
+/**
+ * @type {string}
+ * @alias module:shaders.depthUnpack
+ */
 export default /* wgsl */ `
 // DEPTH_PACK_FAR is expected to be declared as \`override\` f32 by the
 // composing pipeline shader (shared with depth-pack.js and pcf.js).

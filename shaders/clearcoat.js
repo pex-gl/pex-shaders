@@ -1,3 +1,7 @@
+/**
+ * @type {string}
+ * @alias module:shaders.clearcoat
+ */
 export default /* wgsl */ `
 // USE_CLEARCOAT_ROUGHNESS_FROM_MAIN_TEXTURE and USE_TANGENTS are expected
 // to be declared as \`override\` bool by the composing pipeline shader.

@@ -4,6 +4,10 @@
 // color = mix(color, vec3f(1.0 - intensity), dot(coord, coord));
 //
 // color *= smoothstep(radius + (uFStop / intensity), radius + (uFStop / intensity), distance(uv, center));
+/**
+ * @type {string}
+ * @alias module:shaders.vignette
+ */
 export default /* wgsl */ `
 fn vignette(colorIn: vec3f, uv: vec2f, radius: f32, intensity: f32) -> vec3f {
   let center = vec2f(0.5);

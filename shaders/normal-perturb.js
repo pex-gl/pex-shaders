@@ -1,12 +1,17 @@
-// Base technique: Christian Schüler, http://www.thetenthplanet.de/archives/1180
-// Ng (below) solves against the flat per-pixel geometric normal — the
-// cross(dp1, dp2) "GetFaceNormal" trick, see
-// https://shaderlabs.org/wiki/Shader_Tricks — instead of the smooth shading
-// normal N: on curved/low-poly geometry the two diverge (worse at oblique
-// angles), skewing the solved T/B — see the "hard edges" case here:
-// https://bgolus.medium.com/normal-mapping-for-a-triplanar-shader-10bf39dca05a
-// N still becomes the output frame's normal column, so shading itself stays
-// smooth.
+/**
+ * Base technique: Christian Schüler, http://www.thetenthplanet.de/archives/1180
+ * Ng (below) solves against the flat per-pixel geometric normal — the
+ * cross(dp1, dp2) "GetFaceNormal" trick, see
+ * https://shaderlabs.org/wiki/Shader_Tricks — instead of the smooth shading
+ * normal N: on curved/low-poly geometry the two diverge (worse at oblique
+ * angles), skewing the solved T/B — see the "hard edges" case here:
+ * https://bgolus.medium.com/normal-mapping-for-a-triplanar-shader-10bf39dca05a
+ * N still becomes the output frame's normal column, so shading itself stays
+ * smooth.
+ *
+ * @type {string}
+ * @alias module:shaders.normalPerturb
+ */
 export default /* wgsl */ `
 fn cotangentFrame(N: vec3f, p: vec3f, uv: vec2f) -> mat3x3f {
   // get edge vectors of the pixel triangle

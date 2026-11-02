@@ -21,7 +21,8 @@
  *
  * Updates: Damien Seguin (2026-08)
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.taa
  */
 export default /* wgsl */ `
 struct TAAParams {

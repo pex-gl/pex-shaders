@@ -17,9 +17,7 @@
  * blending. Every function takes its textures and texel size as parameters —
  * shaders declare no bindings.
  *
- * @type {object}
- * @name smaa
- * @static
+ * @namespace module:shaders.smaa
  */
 
 /**
@@ -28,7 +26,8 @@
  * The preset overrides map to the reference's SMAA_PRESET_* blocks: low/medium
  * disable diagonal and corner detection outright.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.smaa.common
  */
 const common = /* wgsl */ `
 override SMAA_THRESHOLD: f32 = 0.1;
@@ -72,10 +71,11 @@ fn smaaSampleOffset(tex: texture_2d<f32>, texSampler: sampler, texelSize: vec2f,
  * Pass 1: edge detection. Writes the left/top edge pair, and discards where
  * there is none — the stencil-like early out the reference relies on.
  *
- * Requires {@link common} and, for the color and luma variants, the encodeDecode
+ * Requires `common` and, for the color and luma variants, the encodeDecode
  * chunk.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.smaa.edges
  */
 const edges = /* wgsl */ `
 fn smaaSampleColor(tex: texture_2d<f32>, texSampler: sampler, uv: vec2f) -> vec3f {
@@ -192,9 +192,10 @@ fn smaaDepthEdgeDetection(
  * Pass 2: blending weight calculation. Searches the edge buffer for the
  * distance to each line end, then looks up the precomputed coverage area.
  *
- * Requires {@link common}.
+ * Requires `common`.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.smaa.weights
  */
 const weights = /* wgsl */ `
 // Decodes two binary values from a single bilinear-filtered fetch: taps at a
@@ -617,9 +618,10 @@ fn smaaBlendingWeightCalculation(
  * weight points at, exploiting bilinear filtering to do it in one tap per
  * direction.
  *
- * Requires {@link common}.
+ * Requires `common`.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.smaa.blend
  */
 const blend = /* wgsl */ `
 fn smaaNeighborhoodBlending(

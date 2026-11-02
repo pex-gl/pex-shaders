@@ -1,13 +1,33 @@
+/**
+ * @namespace module:shaders.math
+ */
+
+/**
+ * @type {string}
+ * @alias module:shaders.math.HALF_PI
+ */
 const HALF_PI = /* wgsl */ `
 const HALF_PI: f32 = 1.57079632679;
 `;
+/**
+ * @type {string}
+ * @alias module:shaders.math.PI
+ */
 const PI = /* wgsl */ `
 const PI: f32 = 3.14159265359;
 `;
+/**
+ * @type {string}
+ * @alias module:shaders.math.TWO_PI
+ */
 const TWO_PI = /* wgsl */ `
 const TWO_PI: f32 = 6.28318530718;
 `;
 
+/**
+ * @type {string}
+ * @alias module:shaders.math.saturate
+ */
 const saturate = /* wgsl */ `
 const MEDIUMP_FLT_MAX: f32 = 65504.0;
 const MEDIUMP_FLT_MIN: f32 = 0.00006103515625;
@@ -23,6 +43,10 @@ fn saturateVec3(x: vec3f) -> vec3f { return clamp(x, vec3f(0.0), vec3f(1.0)); }
 fn saturateVec4(x: vec4f) -> vec4f { return clamp(x, vec4f(0.0), vec4f(1.0)); }
 `;
 
+/**
+ * @type {string}
+ * @alias module:shaders.math.quatToMat4
+ */
 const quatToMat4 = /* wgsl */ `
 fn quatToMat4(q: vec4f) -> mat4x4f {
   let xs = q.x + q.x;
@@ -47,6 +71,10 @@ fn quatToMat4(q: vec4f) -> mat4x4f {
 }
 `;
 
+/**
+ * @type {string}
+ * @alias module:shaders.math.multQuat
+ */
 const multQuat = /* wgsl */ `
 fn multQuat(aIn: vec3f, q: vec4f) -> vec3f {
   var a = aIn;
@@ -73,6 +101,10 @@ fn multQuat(aIn: vec3f, q: vec4f) -> vec3f {
 }
 `;
 
+/**
+ * @type {string}
+ * @alias module:shaders.math.inverseMat4
+ */
 const inverseMat4 = /* wgsl */ `
 fn inverseMat4(m: mat4x4f) -> mat4x4f {
   let a00 = m[0][0]; let a01 = m[0][1]; let a02 = m[0][2]; let a03 = m[0][3];
@@ -116,21 +148,34 @@ fn inverseMat4(m: mat4x4f) -> mat4x4f {
 }
 `;
 
+/**
+ * @type {string}
+ * @alias module:shaders.math.random
+ */
 const random = /* wgsl */ `
 fn rand(seed: vec2f) -> f32 {
   return fract(sin(dot(seed, vec2f(12.9898, 78.233))) * 43758.5453);
 }
 `;
 
+/**
+ * @type {string}
+ * @alias module:shaders.math.max3
+ */
 const max3 = /* wgsl */ `
 fn max3(v: vec3f) -> f32 {
   return max(max(v.x, v.y), v.z);
 }
 `;
 
-// GLSL's mod() is floored modulo (x - y * floor(x / y)); WGSL's % operator is
-// truncated remainder, so it is reimplemented here to keep noise/wrap shaders
-// behaviorally identical to their GLSL source.
+/**
+ * GLSL's mod() is floored modulo (x - y * floor(x / y)); WGSL's % operator is
+ * truncated remainder, so it is reimplemented here to keep noise/wrap shaders
+ * behaviorally identical to their GLSL source.
+ *
+ * @type {string}
+ * @alias module:shaders.math.glslMod
+ */
 const glslMod = /* wgsl */ `
 fn glslModF32(x: f32, y: f32) -> f32 { return x - y * floor(x / y); }
 fn glslModVec2(x: vec2f, y: vec2f) -> vec2f { return x - y * floor(x / y); }

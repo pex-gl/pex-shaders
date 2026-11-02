@@ -1,3 +1,7 @@
+/**
+ * @type {string}
+ * @alias module:shaders.normal
+ */
 export default /* wgsl */ `
 // USE_TANGENTS is expected to be declared as \`override\` bool by the
 // composing pipeline shader. Pass texCoordTransform as the identity matrix

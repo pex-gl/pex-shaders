@@ -1,3 +1,7 @@
+/**
+ * @type {string}
+ * @alias module:shaders.indirect
+ */
 export default /* wgsl */ `
 // USE_REFLECTION_PROBES, USE_CLEARCOAT, USE_NORMAL_TEXTURE, USE_CLEARCOAT_NORMAL_TEXTURE,
 // USE_SHEEN, USE_TRANSMISSION, USE_DISPERSION, USE_DIFFUSE_TRANSMISSION and USE_VOLUME

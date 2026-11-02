@@ -23,40 +23,37 @@ npm install pex-shaders
 ## Usage
 
 ```js
-import { pipeline, parser } from "pex-shaders";
-import createContext from "pex-context";
+import { shaders, toneMap } from "pex-shaders";
 
-const ctx = createContext();
+const code = /* wgsl */ `
+${toneMap.AGX}
+${shaders.encodeDecode}
+${shaders.vignette}
 
-const defines = [
-  "USE_BASE_COLOR_TEXTURE",
-  // ...
-];
+@group(0) @binding(0) var uTexture: texture_2d<f32>;
+@group(0) @binding(1) var uSampler: sampler;
 
-const program = {
-  vert: parser.build(ctx, pipeline.material.vert, defines),
-  frag: parser.replaceStrings(
-    parser.build(ctx, pipeline.material.frag, defines),
-    { directionalLights: 3 }
-  ),
-};
+@fragment
+fn fragmentMain(@location(0) uv: vec2f) -> @location(0) vec4f {
+  var color = textureSample(uTexture, uSampler, uv).rgb;
+  color = agx(color);
+  color = vignette(color, uv, 0.8, 0.5);
+  return encode(vec4f(color, 1.0), SRGB);
+}
+`;
+
+const module = device.createShaderModule({ code });
 ```
 
 ## API
 
-- All GLSL shaders are by default written using GLSL 1. They also provide support for GLSL 3 where possible using the `__VERSION__` standard macro, `#define` for built-ins keywords and `parser.build(ctx, src)`.
-- PBR material fragment shader specifies 3 named outputs for `gl_FragData`: `outColor`, `outEmissiveColor` and `outNormal`.
-- Defines and extensions can also be prepended with `parser.build(ctx, src, defines, extensions)`
-- Pipeline shaders have hooks for easy string replace:
-  - `#define HOOK_VERT_DECLARATIONS_END`
-  - `#define HOOK_VERT_END`
-  - `#define HOOK_FRAG_DECLARATIONS_END`
-  - `#define HOOK_FRAG_END`
-- PBR material has additional hooks:
-  - `#define HOOK_VERT_BEFORE_TRANSFORM`
-  - `#define HOOK_FRAG_BEFORE_TEXTURES`
-  - `#define HOOK_FRAG_BEFORE_LIGHTING`
-  - `#define HOOK_FRAG_AFTER_LIGHTING`
+- Shaders are WGSL source strings to concatenate into a shader module. Namespaces (`gtao`, `depthOfField`, `smaa`…) group the parts of a multi-pass technique: include only the ones a pass needs.
+- Shaders declare no bindings: textures and samplers are function parameters, so the composing shader owns its bind group layout.
+- Dependencies are not included: each shader lists what it requires (eg. "Requires `depthRead`"). Include each one once, as WGSL rejects duplicate declarations.
+- Feature flags and quality settings are `override` constants with defaults (eg. `SHADOW_QUALITY`, `FXAA_EDGE_THRESHOLD_MIN`), set through the pipeline stage `constants`.
+- Material and light shaders work on `PBRData` and `SceneLight` structs, and shadow lookups call `sampleShadowMap2D`/`sampleShadowMapCube`: all are provided by the composing material shader (see [pex-renderer](https://github.com/pex-gl/pex-renderer)).
+- WGSL has no function overloading: typed variants are suffixed (eg. `toLinearVec3`, `glslModF32`).
+- `toneMap` and `smaa` re-export [wgsl-tone-map](https://www.npmjs.com/package/wgsl-tone-map) and [wgsl-smaa](https://www.npmjs.com/package/wgsl-smaa).
 
 <!-- api-start -->
 

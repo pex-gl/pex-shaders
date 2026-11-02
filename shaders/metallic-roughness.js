@@ -5,6 +5,10 @@
 // Source: Google/Filament/Overview/4.8.3.3 Roughness remapping and clamping, 07/2019
 // Minimum roughness to avoid division by zerio when 1/a^2 and to limit specular aliasing
 // This could be 0.045 when using single precision float fp32
+/**
+ * @type {string}
+ * @alias module:shaders.metallicRoughness
+ */
 export default /* wgsl */ `
 const MIN_ROUGHNESS: f32 = 0.089;
 

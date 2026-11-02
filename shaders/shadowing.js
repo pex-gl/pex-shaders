@@ -1,11 +1,16 @@
 import { PCF, PCFCube } from "./pcf.js";
 import { PCSSCommon, PCSS, PCSSCube } from "./pcss.js";
 
-// Modern shadowing: depth textures sampled with a comparison sampler (2D) for
-// hardware PCF, or a regular sampler (cube, manual compare). `compare` is the
-// receiver's clip-space [0, 1] depth in the light projection; slope-scaled depth
-// bias is applied by the shadow pass rasterizer, not here. Requires depth-read
-// (linearizeDepthZO), TWO_PI and the PBR PCF/PCSS shaders.
+/**
+ * Modern shadowing: depth textures sampled with a comparison sampler (2D) for
+ * hardware PCF, or a regular sampler (cube, manual compare). `compare` is the
+ * receiver's clip-space [0, 1] depth in the light projection; slope-scaled depth
+ * bias is applied by the shadow pass rasterizer, not here. Requires depth-read
+ * (linearizeDepthZO), TWO_PI and the PBR PCF/PCSS shaders.
+ *
+ * @type {string}
+ * @alias module:shaders.shadowing
+ */
 export default /* wgsl */ `
 ${PCSSCommon}
 

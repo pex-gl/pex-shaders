@@ -1,3 +1,7 @@
+/**
+ * @type {string}
+ * @alias module:shaders.lightAmbient
+ */
 export default /* wgsl */ `
 // color.w is luminance (cd/m²), matching the image based lighting it stands in
 // for: an environment of uniform luminance L irradiates a surface with πL, and

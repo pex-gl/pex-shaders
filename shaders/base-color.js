@@ -1,5 +1,9 @@
 // uBaseColor: gltf assumes sRGB color, not linear
 // uBaseColorTexture: assumes sRGB color, not linear
+/**
+ * @type {string}
+ * @alias module:shaders.baseColor
+ */
 export default /* wgsl */ `
 // DEPTH_PASS_ONLY and DEPTH_PRE_PASS_ONLY are expected to be declared as
 // \`override\` bool by the composing pipeline shader. Pass vColor as

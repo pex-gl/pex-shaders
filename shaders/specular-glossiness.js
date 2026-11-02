@@ -1,3 +1,7 @@
+/**
+ * @type {string}
+ * @alias module:shaders.specularGlossiness
+ */
 export default /* wgsl */ `
 fn getDiffuse(diffuse: vec4f) -> vec4f {
   return vec4f(decode(diffuse, SRGB).xyz, diffuse.w);

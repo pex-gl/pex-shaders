@@ -16,7 +16,8 @@
  *
  * Updates: Damien Seguin (2026-08)
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.sharpen
  */
 export default /* wgsl */ `
 // The strongest lobe the filter is allowed to reach, from the reference. Past

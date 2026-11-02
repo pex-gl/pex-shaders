@@ -1,8 +1,13 @@
-// Linearize a [0, 1] clip-space depth (WebGPU zero-to-one convention, near at 0)
-// to a positive eye-space distance. The near/far forms serve PCSS penumbra
-// estimation, where the shadow projection type is known and the mapping is
-// conventional; camera depth is reversed-Z and goes through the inverse
-// projection instead, which carries either convention.
+/**
+ * Linearize a [0, 1] clip-space depth (WebGPU zero-to-one convention, near at 0)
+ * to a positive eye-space distance. The near/far forms serve PCSS penumbra
+ * estimation, where the shadow projection type is known and the mapping is
+ * conventional; camera depth is reversed-Z and goes through the inverse
+ * projection instead, which carries either convention.
+ *
+ * @type {string}
+ * @alias module:shaders.depthRead
+ */
 export default /* wgsl */ `
 fn linearizeDepthOrthoZO(d: f32, near: f32, far: f32) -> f32 {
   return near + d * (far - near);

@@ -1,3 +1,7 @@
+/**
+ * @type {string}
+ * @alias module:shaders.textureCoordinates
+ */
 export default /* wgsl */ `
 // USE_TEXCOORD_1 is expected to be declared as \`override\` bool by the composing pipeline shader.
 

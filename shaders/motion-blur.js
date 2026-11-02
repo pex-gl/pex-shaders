@@ -24,7 +24,8 @@
  *
  * Updates: Damien Seguin (2026-08)
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.motionBlur
  */
 export default /* wgsl */ `
 struct MotionBlurParams {

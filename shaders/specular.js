@@ -2,6 +2,10 @@
 // https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_materials_specular#implementation
 // dielectricSpecularF0 = min(((ior - outside_ior) / (ior + outside_ior))^2 * specularColorFactor * specularColorTexture.rgb, float3(1.0)) * specularFactor * specularTexture.a
 // dielectricSpecularF90 = specularFactor * specularTexture.a
+/**
+ * @type {string}
+ * @alias module:shaders.specular
+ */
 export default /* wgsl */ `
 const OUTSIDE_IOR: f32 = 1.0; // Air
 

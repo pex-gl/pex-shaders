@@ -48,9 +48,9 @@
   "devDependencies": {
     "webgpu": "^0.6.2"
   },
-  "packageManager": "npm@10.5.1",
+  "packageManager": "npm@11.12.1",
   "engines": {
-    "node": ">=24.0.0",
+    "node": ">=26.0.0",
     "snowdev": ">=3.0.0-alpha.3"
   },
   "snowdev": {

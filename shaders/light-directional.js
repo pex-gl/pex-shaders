@@ -1,3 +1,7 @@
+/**
+ * @type {string}
+ * @alias module:shaders.lightDirectional
+ */
 export default /* wgsl */ `
 fn EvaluateDirectionalLight(
   data: ptr<function, PBRData>,

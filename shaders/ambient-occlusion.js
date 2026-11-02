@@ -5,9 +5,7 @@
  * the material shader needs the texture read (and with it PBRData),
  * post-processing needs the screen-space mix.
  *
- * @type {object}
- * @name ambientOcclusion
- * @static
+ * @namespace module:shaders.ambientOcclusion
  */
 
 /**
@@ -19,7 +17,8 @@
  * The albedo term is meant to be the diffuse color or f0 for the diffuse and
  * specular terms respectively.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.ambientOcclusion.multiBounce
  */
 const multiBounce = /* wgsl */ `
 fn gtaoMultiBounce(visibility: f32, albedo: vec3f) -> vec3f {
@@ -52,9 +51,10 @@ fn multiBounceAO(visibility: f32, albedo: vec3f, color: ptr<function, vec3f>) {
  * of that step and reads as binary speckle on grazing surfaces. This one is
  * monotone and branchless, and needs no bent normal.
  *
- * Requires {@link multiBounce} for the coloured variant.
+ * Requires `multiBounce` for the coloured variant.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.ambientOcclusion.specular
  */
 const specular = /* wgsl */ `
 fn specularAO(NdotV: f32, visibility: f32, linearRoughness: f32) -> f32 {
@@ -71,7 +71,8 @@ fn multiBounceSpecularAO(visibility: f32, f0: vec3f, color: ptr<function, vec3f>
 /**
  * The material's occlusion texture read.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.ambientOcclusion.texture
  */
 const texture = /* wgsl */ `
 fn getAmbientOcclusion(

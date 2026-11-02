@@ -21,16 +21,15 @@
  *
  * Updates: Damien Seguin (2023-10, 2026-08)
  *
- * @type {object}
- * @name gtao
- * @static
+ * @namespace module:shaders.gtao
  */
 
 /**
  * Constants, parameters and the helpers both passes share. Requires `math.PI`,
  * `math.HALF_PI`, `math.saturate` and `depthRead`.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.gtao.common
  */
 const common = /* wgsl */ `
 struct GTAOParams {
@@ -171,9 +170,10 @@ fn gtaoSpatioTemporalNoise(pixCoord: vec2u, temporalIndex: u32) -> vec2f {
  * The estimator: a horizon search over `GTAO_NUM_SLICES` slices of
  * `GTAO_NUM_STEPS_PER_SLICE` steps, producing visibility, a bent normal under
  * `USE_GTAO_BENT_NORMALS`, and the edge weights the denoiser needs. Requires
- * {@link common}, `depthPyramid` and `colorCorrection`.
+ * `common`, `depthPyramid` and `colorCorrection`.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.gtao.main
  */
 const main = /* wgsl */ `
 struct GTAOTerm {
@@ -446,9 +446,10 @@ fn gtaoMainPass(
  * Edge-aware denoiser. Averages a 3x3 neighbourhood weighted by the estimator's
  * edges, so occlusion never crosses a depth discontinuity. `finalApply`
  * restores the UNORM scale and renormalises the bent normal, and belongs on the
- * last pass only. Requires {@link common} and {@link main}.
+ * last pass only. Requires `common` and `main`.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.gtao.denoise
  */
 const denoise = /* wgsl */ `
 // Lets a little occlusion leak between neighbours where three or four sides are

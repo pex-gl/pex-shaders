@@ -1,32 +1,29 @@
 /** @module pex-shaders */
 
-/**
- * Various shaders to be inserted in main shaders
- *
- * @type {module:shaders}
- * @name shaders
- * @static
- */
-export * as shaders from "./shaders/index.js";
+import * as toneMap from "wgsl-tone-map";
+import * as smaa from "wgsl-smaa";
 
-/**
- * Re-export tone mapping functions
- *
- * @memberof module:pex-shaders
- * @type {object}
- * @name toneMap
- * @static
- * @see {@link https://www.npmjs.com/package/wgsl-tone-map}
- */
-export * as toneMap from "wgsl-tone-map";
+import * as shaders from "./shaders/index.js";
 
-/**
- * Re-export SMAA functions and textures
- *
- * @memberof module:pex-shaders
- * @type {object}
- * @name smaa
- * @static
- * @see {@link https://www.npmjs.com/package/wgsl-smaa}
- */
-export * as smaa from "wgsl-smaa";
+export {
+  /**
+   * Various shaders to be inserted in main shaders
+   *
+   * @type {module:shaders}
+   */
+  shaders,
+  /**
+   * Re-export tone mapping functions
+   *
+   * @type {object}
+   * @see {@link https://www.npmjs.com/package/wgsl-tone-map}
+   */
+  toneMap,
+  /**
+   * Re-export SMAA functions and textures
+   *
+   * @type {object}
+   * @see {@link https://www.npmjs.com/package/wgsl-smaa}
+   */
+  smaa,
+};

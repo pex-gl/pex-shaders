@@ -1,3 +1,7 @@
+/**
+ * @type {string}
+ * @alias module:shaders.lut
+ */
 export default /* wgsl */ `
 fn lut(textureColor: vec4f, lookupTable: texture_2d<f32>, lookupTableSampler: sampler, lutSize: f32) -> vec4f {
   let blueColor = textureColor.z * 63.0;

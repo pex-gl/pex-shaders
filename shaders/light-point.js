@@ -1,3 +1,7 @@
+/**
+ * @type {string}
+ * @alias module:shaders.lightPoint
+ */
 export default /* wgsl */ `
 fn EvaluatePointLight(
   data: ptr<function, PBRData>,

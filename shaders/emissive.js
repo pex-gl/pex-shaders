@@ -1,5 +1,9 @@
 // uEmissive: gltf assumes sRGB color, not linear
 // uEmissiveTexture: assumes sRGB color, not linear
+/**
+ * @type {string}
+ * @alias module:shaders.emissive
+ */
 export default /* wgsl */ `
 // Pass vColor as vec4f(1.0) and texCoordTransform as the identity matrix
 // when vertex colors / texture coordinate transforms are not in use.

@@ -4,8 +4,14 @@
  * Copyright (C) 2011 by Ashima Arts (Simplex noise) Copyright (C) 2011-2016 by
  * Stefan Gustavson (Classic noise and others)
  *
- * @type {object}
- * @alias module:shaders.noise
+ * @namespace module:shaders.noise
+ */
+
+/**
+ * Modulo, permutation and gradient helpers. Required by `perlin` and `simplex`.
+ *
+ * @type {string}
+ * @alias module:shaders.noise.common
  */
 const common = /* wgsl */ `
 fn mod289F32(x: f32) -> f32 {
@@ -64,6 +70,10 @@ fn grad4(j: f32, ip: vec4f) -> vec4f {
 const F4: f32 = 0.309016994374947451;
 `;
 
+/**
+ * @type {string}
+ * @alias module:shaders.noise.perlin
+ */
 const perlin = /* wgsl */ `
 // 2D
 // Classic Perlin noise
@@ -554,6 +564,10 @@ fn pnoiseVec4(P: vec4f, rep: vec4f) -> f32 {
 }
 `;
 
+/**
+ * @type {string}
+ * @alias module:shaders.noise.simplex
+ */
 const simplex = /* wgsl */ `
 // 2D
 fn snoiseVec2(v: vec2f) -> f32 {

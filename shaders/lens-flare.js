@@ -51,16 +51,15 @@
  *   centre is the projection's principal point, dispersion is lateral, and the
  *   streak axes are the diaphragm's.
  *
- * @type {object}
- * @name lensFlare
- * @static
+ * @namespace module:shaders.lensFlare
  */
 
 /**
  * Parameters, the optical centre remappings and the spectral sweep every family
  * samples through. Requires `math.TWO_PI`.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.lensFlare.common
  */
 const common = /* wgsl */ `
 struct LensFlareParams {
@@ -221,9 +220,10 @@ fn lensFlareVignette(uv: vec2f, params: LensFlareParams) -> f32 {
 
 /**
  * Ghosts: the aperture imaged by pairs of internal reflections, scaled about
- * the optical centre. Requires {@link common}.
+ * the optical centre. Requires `common`.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.lensFlare.ghosts
  */
 const ghosts = /* wgsl */ `
 override LENS_FLARE_GHOSTS: i32 = 4;
@@ -271,9 +271,10 @@ fn lensFlareGhosts(
 
 /**
  * Halo: everything at a fixed distance from the optical axis, brought to the
- * same radius. Requires {@link common}.
+ * same radius. Requires `common`.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.lensFlare.halo
  */
 const halo = /* wgsl */ `
 // The offset is radial and constant in length, so a bright point at radius r
@@ -306,7 +307,7 @@ fn lensFlareHalo(
 
 /**
  * Streaks: the diaphragm's diffraction spikes, as one directional blur chain
- * per spike axis. Requires {@link common}.
+ * per spike axis. Requires `common`.
  *
  * Every direction lives in one texture, as a horizontal band. The chains have
  * to stay separate — blurring a spike along another spike's axis thickens it
@@ -314,7 +315,8 @@ fn lensFlareHalo(
  * different vector, so banding them keeps the chain at one pass per iteration
  * whatever the blade count, instead of one per iteration per direction.
  *
- * @member {string}
+ * @type {string}
+ * @alias module:shaders.lensFlare.streak
  */
 const streak = /* wgsl */ `
 override LENS_FLARE_STREAK_DIRECTIONS: i32 = 1;

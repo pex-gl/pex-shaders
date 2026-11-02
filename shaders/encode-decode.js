@@ -1,3 +1,7 @@
+/**
+ * @type {string}
+ * @alias module:shaders.encodeDecode
+ */
 export default /* wgsl */ `
 const LINEAR: i32 = 1;
 const GAMMA: i32 = 2;

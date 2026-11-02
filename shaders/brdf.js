@@ -155,6 +155,10 @@ fn getEnergyCompensation(f0: vec3f, roughness: f32, NoV: f32) -> vec3f {
 }
 `;
 
+/**
+ * @type {string}
+ * @alias module:shaders.brdf
+ */
 export default /* wgsl */ `
 ${D_GGX}
 ${D_Charlie}

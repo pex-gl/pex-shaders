@@ -1,8 +1,13 @@
-// reconstructPositionFromDepth:
-// view space position of a raw depth buffer sample, unprojected through the
-// inverse projection: holds for perspective, orthographic, zoom and view offsets.
-// Requires `depthRead`.
-// https://mynameismjp.wordpress.com/2010/09/05/position-from-depth-3/
+/**
+ * reconstructPositionFromDepth:
+ * view space position of a raw depth buffer sample, unprojected through the
+ * inverse projection: holds for perspective, orthographic, zoom and view offsets.
+ * Requires `depthRead`.
+ * https://mynameismjp.wordpress.com/2010/09/05/position-from-depth-3/
+ *
+ * @type {string}
+ * @alias module:shaders.depthPosition
+ */
 export default /* wgsl */ `
 fn reconstructPositionFromDepth(texCoord: vec2f, depth: f32, inverseProjectionMatrix: mat4x4f) -> vec3f {
   // Y is negated: texCoord runs downwards, both as fragCoord over the viewport

@@ -1,5 +1,11 @@
-// getDistanceAttenuation: https://seblagarde.files.wordpress.com/2015/07/course_notes_moving_frostbite_to_pbr_v32.pdf
-// sheenBRDF: The Fresnel term may be omitted, i.e., F = 1.
+/**
+ * getDistanceAttenuation: https://seblagarde.files.wordpress.com/2015/07/course_notes_moving_frostbite_to_pbr_v32.pdf
+ *
+ * sheenBRDF: The Fresnel term may be omitted, i.e., F = 1.
+ *
+ * @type {string}
+ * @alias module:shaders.direct
+ */
 export default /* wgsl */ `
 // color.w is the light's photometric intensity in the unit this integration
 // needs: illuminance (lx) for a directional light, luminous intensity (cd) for

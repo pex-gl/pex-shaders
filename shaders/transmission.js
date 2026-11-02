@@ -1,3 +1,7 @@
+/**
+ * @type {string}
+ * @alias module:shaders.transmission
+ */
 export default /* wgsl */ `
 fn getTransmission(data: ptr<function, PBRData>, transmission: f32) {
   data.transmission = transmission;

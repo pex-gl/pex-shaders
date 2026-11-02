@@ -1,4 +1,9 @@
-// from http://spidergl.org/example.php?id=6
+/**
+ * from http://spidergl.org/example.php?id=6
+ *
+ * @type {string}
+ * @alias module:shaders.depthPack
+ */
 export default /* wgsl */ `
 // DEPTH_PACK_FAR is expected to be declared as \`override\` f32 by the
 // composing pipeline shader (shared with depth-unpack.js and pcf.js).

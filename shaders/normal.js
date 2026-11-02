@@ -25,7 +25,6 @@ fn getNormalTextured(
   normalMap = normalize(normalMap);
 
   let N = normalize(data.normalView);
-  let V = normalize(data.eyeDirView);
 
   var normalView: vec3f;
 
@@ -37,7 +36,7 @@ fn getNormalTextured(
     normalMap = vec3f(normalMap.xy * select(-1.0, 1.0, frontFacing), normalMap.z);
     // make the output normalView match glTF expected right handed orientation
     normalMap.y *= -1.0;
-    normalView = perturb(normalMap, N, V, texCoord);
+    normalView = perturb(normalMap, N, -data.positionView, texCoord);
   }
   data.normalView = normalView;
   data.normalWorld = normalize((data.inverseViewMatrix * vec4f(normalView, 0.0)).xyz);

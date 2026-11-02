@@ -16,9 +16,9 @@ export default /* wgsl */ `
 fn cotangentFrame(N: vec3f, p: vec3f, uv: vec2f) -> mat3x3f {
   // get edge vectors of the pixel triangle
   let dp1 = dpdx(p);
-  let dp2 = dpdy(p);
+  let dp2 = -dpdy(p);
   let duv1 = dpdx(uv);
-  let duv2 = dpdy(uv);
+  let duv2 = -dpdy(uv);
 
   var Ng = normalize(cross(dp1, dp2));
   Ng *= sign(dot(Ng, N));

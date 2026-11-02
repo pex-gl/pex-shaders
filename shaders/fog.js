@@ -1,7 +1,14 @@
 /**
  * Fog
  *
- * Adapted from from Iñigo Quilez article: https://iquilezles.org/articles/fog/
+ * Adapted from Iñigo Quilez article: https://iquilezles.org/articles/fog/
+ *
+ * `sunColor` and `fogColor` are expected sRGB-encoded (decoded here).
+ *
+ * `insColor` is capped to `maxOpacity` so a background at any distance, infinity
+ * included, can show through rather than turn into the fog colour.
+ *
+ * Requires `encodeDecode` and `math.saturate`.
  *
  * @type {string}
  * @alias module:shaders.fog
@@ -29,8 +36,6 @@ fn fog(
   sunAmount = sunIntensity * 10.0 * pow(sunAmount, 10.0);
   sunAmount = max(0.0, min(sunAmount, 1.0));
   let sunFogColor = mix(fogColorLinear, sunColorLinear, sunAmount);
-  // Capped so a background at any distance, infinity included, can show
-  // through rather than turn into the fog colour.
   let insColor = min(vec3f(1.0) - saturateVec3(vec3f(
     exp(density * (inscatteringCoeffs.x + minSc)),
     exp(density * (inscatteringCoeffs.y + minSc)),

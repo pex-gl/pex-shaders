@@ -62,5 +62,4 @@ export * as gtao from "./gtao.js";
 export { default as sao } from "./sao.js";
 export { default as motionBlur } from "./motion-blur.js";
 export { default as sharpen } from "./sharpen.js";
-export * as smaa from "./smaa.js";
 export { default as taa } from "./taa.js";

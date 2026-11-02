@@ -1,7 +1,13 @@
-// Distribution:
-// https://google.github.io/filament/Filament.md.html#materialsystem/specularbrdf
-// Walter et al. 2007, "Microfacet Models for Refraction through Rough Surfaces"
-// Used by: clearcoat
+/**
+ * GGX normal distribution function.
+ *
+ * https://google.github.io/filament/Filament.md.html#materialsystem/specularbrdf
+ * Walter et al. 2007, "Microfacet Models for Refraction through Rough Surfaces"
+ *
+ * Used by: clearcoat
+ *
+ * @private
+ */
 const D_GGX = /* wgsl */ `
 fn D_GGX(linearRoughness: f32, NoH: f32) -> f32 {
   let oneMinusNoHSquared = 1.0 - NoH * NoH;
@@ -12,10 +18,17 @@ fn D_GGX(linearRoughness: f32, NoH: f32) -> f32 {
 }
 `;
 
-// Estevez and Kulla 2017, "Production Friendly Microfacet Sheen BRDF"
-// https://blog.selfshadow.com/publications/s2017-shading-course/imageworks/s2017_pbs_imageworks_sheen.pdf
-// https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_sheen/README.md#sheen-distribution
-// Used by: sheen
+/**
+ * Charlie sheen distribution function.
+ *
+ * Estevez and Kulla 2017, "Production Friendly Microfacet Sheen BRDF"
+ * https://blog.selfshadow.com/publications/s2017-shading-course/imageworks/s2017_pbs_imageworks_sheen.pdf
+ * https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_sheen/README.md#sheen-distribution
+ *
+ * Used by: sheen
+ *
+ * @private
+ */
 const D_Charlie = /* wgsl */ `
 fn D_Charlie(linearRoughness: f32, NoH: f32) -> f32 {
   let invAlpha = 1.0 / linearRoughness;
@@ -26,19 +39,33 @@ fn D_Charlie(linearRoughness: f32, NoH: f32) -> f32 {
 }
 `;
 
-// Visibility:
-// Kelemen 2001, "A Microfacet Based Coupled Specular-Matte BRDF Model with Importance Sampling"
-// Used by: clearcoat
+/**
+ * Kelemen visibility term.
+ *
+ * Kelemen 2001, "A Microfacet Based Coupled Specular-Matte BRDF Model with
+ * Importance Sampling"
+ *
+ * Used by: clearcoat
+ *
+ * @private
+ */
 const V_Kelemen = /* wgsl */ `
 fn V_Kelemen(LoH: f32) -> f32 {
   return saturateMediump(0.25 / (LoH * LoH));
 }
 `;
 
-// Estevez and Kulla 2017, "Production Friendly Microfacet Sheen BRDF"
-// https://blog.selfshadow.com/publications/s2017-shading-course/imageworks/s2017_pbs_imageworks_sheen.pdf
-// https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_sheen/README.md#sheen-distribution
-// Used by: sheen
+/**
+ * Charlie sheen visibility term.
+ *
+ * Estevez and Kulla 2017, "Production Friendly Microfacet Sheen BRDF"
+ * https://blog.selfshadow.com/publications/s2017-shading-course/imageworks/s2017_pbs_imageworks_sheen.pdf
+ * https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_sheen/README.md#sheen-distribution
+ *
+ * Used by: sheen
+ *
+ * @private
+ */
 const V_Charlie = /* wgsl */ `
 fn Sheen_l(x: f32, alphaG: f32) -> f32 {
   let oneMinusAlphaSq = (1.0 - alphaG) * (1.0 - alphaG);
@@ -61,25 +88,40 @@ fn V_Charlie(linearRoughness: f32, NdotV: f32, NdotL: f32, NdotH: f32) -> f32 {
 }
 `;
 
-// Fresnel:
-// Assumes an air-polyurethane interface with a fixed IOR of 1.5 (4% reflectance, IOR = 1.5 -> F0 = 0.04).
-// Used by: clearcoat
+/**
+ * Schlick Fresnel for clearcoat.
+ *
+ * Assumes an air-polyurethane interface with a fixed IOR of 1.5 (4%
+ * reflectance, IOR = 1.5 -> F0 = 0.04).
+ *
+ * Used by: clearcoat
+ *
+ * @private
+ */
 const F_SchlickClearcoat = /* wgsl */ `
 fn F_SchlickClearcoat(VoH: f32) -> f32 {
   return 0.04 + 0.96 * pow(1.0 - VoH, 5.0);
 }
 `;
 
-// Diffuse:
+/**
+ * Lambertian diffuse BRDF.
+ *
+ * @private
+ */
 const DiffuseLambert = /* wgsl */ `
 fn DiffuseLambert() -> f32 {
   return 1.0 / PI;
 }
 `;
 
-// Base layer:
-// GGX, Trowbridge-Reitz
-// Same as glTF2.0 PBR Spec
+/**
+ * Base layer GGX (Trowbridge-Reitz) normal distribution function.
+ *
+ * Same as the glTF 2.0 PBR spec.
+ *
+ * @private
+ */
 const MicrofacetDistribution = /* wgsl */ `
 fn MicrofacetDistribution(linearRoughness: f32, NdotH: f32) -> f32 {
   let a2 = linearRoughness * linearRoughness;
@@ -97,8 +139,13 @@ fn MicrofacetDistribution(linearRoughness: f32, NdotH: f32) -> f32 {
 }
 `;
 
-// FresnelSchlick
-// Same as glTF2.0 PBR Spec
+/**
+ * Schlick Fresnel.
+ *
+ * Same as the glTF 2.0 PBR spec.
+ *
+ * @private
+ */
 const SpecularReflection = /* wgsl */ `
 fn SpecularReflection(f0: vec3f, f90: vec3f, HdotV: f32) -> vec3f {
   let cosTheta = HdotV;
@@ -106,12 +153,20 @@ fn SpecularReflection(f0: vec3f, f90: vec3f, HdotV: f32) -> vec3f {
 }
 `;
 
-// Smith Joint GGX
-// Sometimes called Smith GGX Correlated
-// Note: Vis = G / (4 * NdotL * NdotV)
-// see Eric Heitz. 2014. Understanding the Masking-Shadowing Function in Microfacet-Based BRDFs. Journal of Computer Graphics Techniques, 3
-// see Real-Time Rendering. Page 331 to 336.
-// see https://google.github.io/filament/Filament.md.html#materialsystem/specularbrdf/geometricshadowing(specularg)
+/**
+ * Smith joint GGX visibility term, sometimes called Smith GGX correlated.
+ *
+ * `Vis = G / (4 * NdotL * NdotV)`
+ *
+ * See:
+ *
+ * - Eric Heitz. 2014. Understanding the Masking-Shadowing Function in
+ *   Microfacet-Based BRDFs. Journal of Computer Graphics Techniques, 3
+ * - Real-Time Rendering. Page 331 to 336.
+ * - https://google.github.io/filament/Filament.md.html#materialsystem/specularbrdf/geometricshadowing(specularg)
+ *
+ * @private
+ */
 const VisibilityOcclusion = /* wgsl */ `
 fn VisibilityOcclusion(linearRoughness: f32, NdotL: f32, NdotV: f32) -> f32 {
   let linearRoughnessSq = linearRoughness * linearRoughness;
@@ -127,10 +182,16 @@ fn VisibilityOcclusion(linearRoughness: f32, NdotL: f32, NdotV: f32) -> f32 {
 }
 `;
 
-// Analytic environment BRDF (DFG) fit returning the split-sum scale/bias, so the
-// specular reflectance is f0 * AB.x + f90 * AB.y. Shared by the indirect split-sum
-// specular and the direct/indirect multiscatter energy compensation below.
-// https://www.unrealengine.com/en-US/blog/physically-based-shading-on-mobile
+/**
+ * Analytic environment BRDF (DFG) fit returning the split-sum scale/bias, so
+ * the specular reflectance is `f0 * AB.x + f90 * AB.y`. Shared by the indirect
+ * split-sum specular and the direct/indirect multiscatter energy compensation
+ * (`getEnergyCompensation`).
+ *
+ * https://www.unrealengine.com/en-US/blog/physically-based-shading-on-mobile
+ *
+ * @private
+ */
 const EnvBRDFApproxAB = /* wgsl */ `
 fn EnvBRDFApproxAB(roughness: f32, NoV: f32) -> vec2f {
   let c0 = vec4f(-1.0, -0.0275, -0.572, 0.022);
@@ -141,12 +202,19 @@ fn EnvBRDFApproxAB(roughness: f32, NoV: f32) -> vec2f {
 }
 `;
 
-// Multiple-scattering energy compensation for a single specular lobe (Turquin
-// 2019 / Kulla-Conty). Ess is the single-scattering directional albedo (white
-// furnace, F = 1) from the DFG; the energy it misses is added back scaled by f0.
-// Applied to the specular lobe of direct lighting; the indirect path uses the
-// fuller Fdez-Agüera model but the same DFG, keeping the two consistent.
-// https://blog.selfshadow.com/publications/turquin/ms_comp_final.pdf
+/**
+ * Multiple-scattering energy compensation for a single specular lobe (Turquin
+ * 2019 / Kulla-Conty).
+ *
+ * `Ess` is the single-scattering directional albedo (white furnace, F = 1) from
+ * the DFG; the energy it misses is added back scaled by `f0`. Applied to the
+ * specular lobe of direct lighting; the indirect path uses the fuller
+ * Fdez-Agüera model but the same DFG, keeping the two consistent.
+ *
+ * https://blog.selfshadow.com/publications/turquin/ms_comp_final.pdf
+ *
+ * @private
+ */
 const getEnergyCompensation = /* wgsl */ `
 fn getEnergyCompensation(f0: vec3f, roughness: f32, NoV: f32) -> vec3f {
   let dfg = EnvBRDFApproxAB(roughness, NoV);
@@ -156,6 +224,14 @@ fn getEnergyCompensation(f0: vec3f, roughness: f32, NoV: f32) -> vec3f {
 `;
 
 /**
+ * BRDF
+ *
+ * Distribution, visibility, Fresnel and diffuse terms for the base, clearcoat
+ * and sheen layers, plus the split-sum DFG fit and multiscatter energy
+ * compensation.
+ *
+ * Requires `math.PI` and `math.saturate`.
+ *
  * @type {string}
  * @alias module:shaders.brdf
  */

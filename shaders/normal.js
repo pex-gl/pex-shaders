@@ -1,12 +1,19 @@
 /**
+ * Normal
+ *
+ * Without tangents, `normalMap.y` is flipped so `normalView` matches glTF's
+ * right-handed orientation.
+ *
+ * Pass `texCoordTransform` as the identity matrix when no texture coordinate
+ * transform is in use.
+ *
+ * Requires `normalPerturb` and `textureCoordinates`.
+ * Overrides `USE_TANGENTS`.
+ *
  * @type {string}
  * @alias module:shaders.normal
  */
 export default /* wgsl */ `
-// USE_TANGENTS is expected to be declared as \`override\` bool by the
-// composing pipeline shader. Pass texCoordTransform as the identity matrix
-// when no texture coordinate transform is in use.
-
 fn getNormal(data: ptr<function, PBRData>) {}
 
 fn getNormalTextured(
@@ -34,7 +41,6 @@ fn getNormalTextured(
     normalView = normalize(TBN * normalMap);
   } else {
     normalMap = vec3f(normalMap.xy * select(-1.0, 1.0, frontFacing), normalMap.z);
-    // make the output normalView match glTF expected right handed orientation
     normalMap.y *= -1.0;
     normalView = perturb(normalMap, N, -data.positionView, texCoord);
   }

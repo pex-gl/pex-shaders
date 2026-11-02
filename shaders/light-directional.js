@@ -1,4 +1,18 @@
 /**
+ * Directional light
+ *
+ * `shadowPos` applies the normal-offset bias in world space before projection,
+ * so it doesn't depend on the camera. An orthographic frustum's height doesn't
+ * depend on distance: `texelWorldSize` is `2 / projectionMatrix[1][1]` over the
+ * map size.
+ *
+ * `lightUV` flips y: clip space y points up, texture v points down.
+ *
+ * `dzDuv` is computed before the `castShadows` branch: the receiver-plane bias
+ * uses screen-space derivatives, which need uniform control flow.
+ *
+ * Requires `direct` and `shadowing`.
+ *
  * @type {string}
  * @alias module:shaders.lightDirectional
  */
@@ -9,8 +23,6 @@ fn EvaluateDirectionalLight(
   positionWorld: vec3f,
   fragCoord: vec2f
 ) {
-  // Camera-independent normal-offset bias before projection. Orthographic frustum
-  // height is distance-independent: 2/projection[1][1] over the map size.
   let NdotL = dot(data.normalWorld, -light.direction);
   let texelWorldSize = 2.0 / (abs(light.projectionMatrix[1][1]) * light.shadowMapSize.y);
   let shadowPos = normalOffsetBias(positionWorld, data.normalWorld, NdotL, texelWorldSize);
@@ -18,13 +30,10 @@ fn EvaluateDirectionalLight(
   let lightViewPosition = light.viewMatrix * vec4f(shadowPos, 1.0);
   let lightDeviceCoordsPosition = light.projectionMatrix * lightViewPosition;
   let lightDeviceCoordsPositionNormalized = lightDeviceCoordsPosition.xyz / lightDeviceCoordsPosition.w;
-  // WebGPU texture origin is top-left, so flip v relative to clip space.
   let lightUV = vec2f(
     lightDeviceCoordsPositionNormalized.x * 0.5 + 0.5,
     0.5 - lightDeviceCoordsPositionNormalized.y * 0.5,
   );
-  // Computed here (uniform control flow) so the receiver-plane bias can use
-  // screen-space derivatives; the shadow lookup below is behind a branch.
   let dzDuv = depthGradient(lightUV, lightDeviceCoordsPositionNormalized.z);
 
   var illuminated = 1.0;

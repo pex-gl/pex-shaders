@@ -1,4 +1,19 @@
 /**
+ * Spot light
+ *
+ * `shadowPos` applies the normal-offset bias in world space before projection,
+ * so it doesn't depend on the camera. `texelWorldSize` is the perspective
+ * frustum width at the receiver over the map size:
+ * `2 * receiverDist * tan(halfFovY) / size`, with
+ * `tan(halfFovY) = 1 / projectionMatrix[1][1]`.
+ *
+ * `lightUV` flips y: clip space y points up, texture v points down.
+ *
+ * `dzDuv` is computed before the `castShadows` branch: the receiver-plane bias
+ * uses screen-space derivatives, which need uniform control flow.
+ *
+ * Requires `direct` and `shadowing`.
+ *
  * @type {string}
  * @alias module:shaders.lightSpot
  */
@@ -9,9 +24,6 @@ fn EvaluateSpotLight(
   positionWorld: vec3f,
   fragCoord: vec2f
 ) {
-  // Camera-independent normal-offset bias before projection. texelWorldSize is
-  // the perspective frustum width at the receiver over the map size:
-  // 2·dist·tan(halfFovY)/size, with tan(halfFovY) = 1/projection[1][1].
   let L = normalize(light.position - positionWorld);
   let NdotL = dot(data.normalWorld, L);
   let receiverDist = -(light.viewMatrix * vec4f(positionWorld, 1.0)).z;
@@ -21,13 +33,10 @@ fn EvaluateSpotLight(
   let lightViewPosition = light.viewMatrix * vec4f(shadowPos, 1.0);
   let lightDeviceCoordsPosition = light.projectionMatrix * lightViewPosition;
   let lightDeviceCoordsPositionNormalized = lightDeviceCoordsPosition.xyz / lightDeviceCoordsPosition.w;
-  // WebGPU texture origin is top-left, so flip v relative to clip space.
   let lightUV = vec2f(
     lightDeviceCoordsPositionNormalized.x * 0.5 + 0.5,
     0.5 - lightDeviceCoordsPositionNormalized.y * 0.5,
   );
-  // Computed here (uniform control flow) so the receiver-plane bias can use
-  // screen-space derivatives; the shadow lookup below is behind a branch.
   let dzDuv = depthGradient(lightUV, lightDeviceCoordsPositionNormalized.z);
 
   var illuminated = 1.0;

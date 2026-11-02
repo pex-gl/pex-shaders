@@ -1,87 +1,60 @@
 /**
- * Motion blur reconstruction filter
+ * Relative depth comparison: 1 while a is no further than b, falling to 0 as it
+ * recedes past it. Relative rather than scaled by a fixed interval so that two
+ * objects at 10 and 20 units blend like two at 1000 and 2000 — the filter then
+ * holds up at any scene scale, which a hard-coded interval cannot.
  *
- * Tile-based scatter-as-gather: the velocity buffer is reduced to a coarse grid
- * of dominant motions, each tile takes the largest motion that could reach it
- * from its neighbours, and every pixel then gathers colour along that motion
- * weighting each sample by whether it plausibly smeared over the pixel.
- *
- * Paper: Guertin, McGuire & Nowrouzezahrai, "A Fast and Stable Feature-Aware
- * Motion Blur Filter", High Performance Graphics 2014 — Appendix A.
- * https://casual-effects.com/research/Guertin2014MotionBlur/
- *
- * It builds on the tile framework of McGuire, Hennessy, Bukowski & Osman, "A
- * Reconstruction Filter for Plausible Motion Blur" (I3D 2012), and differs from
- * it in the four places that matter: samples alternate between the tile's
- * dominant motion and the pixel's own so a tile whose neighbours disagree does
- * not smear in a direction nothing there is moving; the centre sample is
- * weighted and normalised by the sample count rather than special-cased, which
- * is what stops thin features ghosting; the depth comparison is relative rather
- * than scaled by a scene-dependent constant; and diagonal tiles are only
- * considered when their motion actually points inwards.
- *
- * Requires `math.saturate` and `depthRead`.
- *
- * Updates: Damien Seguin (2026-08)
- *
- * @type {string}
- * @alias module:shaders.motionBlur
+ * @private
  */
-export default /* wgsl */ `
-struct MotionBlurParams {
-  inverseProjectionMatrix: mat4x4f,
-  viewportSize: vec2f,
-  texelSize: vec2f,
-  // Tile size in pixels, and so also the longest motion the filter can see:
-  // the neighbourhood pass reaches exactly one tile out, and motion longer than
-  // that arrives from a tile nobody looked at.
-  tileSize: f32,
-  // Fraction of the frame the shutter is open, applied to the frame's motion.
-  intensity: f32,
-  // Bias on the centre sample's weight, the paper's gamma. Higher keeps more of
-  // the unblurred pixel.
-  centerWeightBias: f32,
-  // How quickly sampling swings from across the motion to along it as a pixel's
-  // own motion grows, the paper's zeta.
-  directionBlend: f32,
-  // Baseline jitter in pixels, the paper's xi, divided by the sample count so
-  // noise falls as sampling rises without banding taking its place.
-  jitterScale: f32,
-  // How far from a tile border the neighbouring tile's motion starts being
-  // borrowed, the paper's rho. Trades banding at tile edges for noise.
-  tileBlend: f32,
-}
-
-override MOTION_BLUR_SAMPLES: i32 = 35;
-
-// Relative depth comparison: 1 while a is no further than b, falling to 0 as it
-// recedes past it. Relative rather than scaled by a fixed interval so that two
-// objects at 10 and 20 units blend like two at 1000 and 2000 — the filter then
-// holds up at any scene scale, which a hard-coded interval cannot.
+const motionBlurZCompare = /* wgsl */ `
 fn motionBlurZCompare(za: f32, zb: f32) -> f32 {
   return saturateF32(1.0 - (za - zb) / min(za, zb));
 }
+`;
 
-// Falls off over the extent one sample's own motion could have covered.
+/**
+ * Falls off over the extent one sample's own motion could have covered.
+ *
+ * @private
+ */
+const motionBlurCone = /* wgsl */ `
 fn motionBlurCone(T: f32, extent: f32) -> f32 {
   return saturateF32(1.0 - abs(T) / extent);
 }
+`;
 
-// Flat across the motion and falling away at its ends: two samples that are
-// both blurred contribute to each other over the whole overlap, not in
-// proportion to their distance.
+/**
+ * Flat across the motion and falling away at its ends: two samples that are
+ * both blurred contribute to each other over the whole overlap, not in
+ * proportion to their distance.
+ *
+ * @private
+ */
+const motionBlurCylinder = /* wgsl */ `
 fn motionBlurCylinder(T: f32, extent: f32) -> f32 {
   return 1.0 - smoothstep(0.95 * extent, 1.05 * extent, abs(T));
 }
+`;
 
-// Half a pixel is the floor everywhere in this filter: below it a motion is not
-// a direction, and normalising by it would amplify numerical noise into one.
+/**
+ * Half a pixel is the floor everywhere in this filter: below it a motion is not
+ * a direction, and normalising by it would amplify numerical noise into one.
+ *
+ * @private
+ */
+const motionBlurDirection = /* wgsl */ `
 fn motionBlurDirection(v: vec2f) -> vec2f {
   return v / max(length(v), 0.5);
 }
+`;
 
-// Frame motion in pixels, scaled by the shutter and clipped to what the tile
-// grid can represent.
+/**
+ * Frame motion in pixels, scaled by the shutter and clipped to what the tile
+ * grid can represent.
+ *
+ * @private
+ */
+const motionBlurVelocity = /* wgsl */ `
 fn motionBlurVelocity(
   velocityTexture: texture_2d<f32>,
   velocitySampler: sampler,
@@ -97,12 +70,18 @@ fn motionBlurVelocity(
   if (magnitude > params.tileSize) { return v * (params.tileSize / magnitude); }
   return v;
 }
+`;
 
-// Largest motion among the eight neighbouring tiles and this one, with the
-// diagonals held to a stricter test: a corner tile can only smear across this
-// one if its motion actually points inwards, where an edge tile needs only a
-// slight deviation. Taking corners unconditionally overestimates the motion
-// reaching this tile and blurs where nothing moved.
+/**
+ * Largest motion among the eight neighbouring tiles and this one, with the
+ * diagonals held to a stricter test: a corner tile can only smear across this
+ * one if its motion actually points inwards, where an edge tile needs only a
+ * slight deviation. Taking corners unconditionally overestimates the motion
+ * reaching this tile and blurs where nothing moved.
+ *
+ * @private
+ */
+const motionBlurNeighborMax = /* wgsl */ `
 fn motionBlurNeighborMax(
   tileTexture: texture_2d<f32>,
   tileSampler: sampler,
@@ -133,15 +112,21 @@ fn motionBlurNeighborMax(
 
   return result;
 }
+`;
 
-// Which tile a pixel reads its dominant motion from, stochastically reaching
-// into the neighbouring one as it approaches a border.
-//
-// Interpolating between two tiles' motions is not an option — averaging two
-// directions describes a motion neither object has, and antiparallel ones
-// cancel — so the choice is made per pixel instead, turning a visible seam into
-// noise the eye reads as grain. One axis only: a diagonal tile does not border
-// this one along the edge being crossed.
+/**
+ * Which tile a pixel reads its dominant motion from, stochastically reaching
+ * into the neighbouring one as it approaches a border.
+ *
+ * Interpolating between two tiles' motions is not an option — averaging two
+ * directions describes a motion neither object has, and antiparallel ones
+ * cancel — so the choice is made per pixel instead, turning a visible seam into
+ * noise the eye reads as grain. One axis only: a diagonal tile does not border
+ * this one along the edge being crossed.
+ *
+ * @private
+ */
+const motionBlurTileOffset = /* wgsl */ `
 fn motionBlurTileOffset(uv: vec2f, jitter: f32, params: MotionBlurParams) -> vec2f {
   let fromCenter = fract(uv * params.viewportSize / params.tileSize) - 0.5;
   let axis = select(
@@ -155,10 +140,16 @@ fn motionBlurTileOffset(uv: vec2f, jitter: f32, params: MotionBlurParams) -> vec
   }
   return vec2f(0.0);
 }
+`;
 
-// Van der Corput radical inverse in base 2, indexed by pixel — the
-// low-discrepancy jitter the paper asks for, without a noise texture to carry
-// it. Returns [-1, 1].
+/**
+ * Van der Corput radical inverse in base 2, indexed by pixel — the
+ * low-discrepancy jitter the paper asks for, without a noise texture to carry
+ * it. Returns [-1, 1].
+ *
+ * @private
+ */
+const motionBlurJitter = /* wgsl */ `
 fn motionBlurJitter(pixel: vec2u) -> f32 {
   var bits = pixel.x * 1973u + pixel.y * 9277u;
   bits = (bits << 16u) | (bits >> 16u);
@@ -169,6 +160,78 @@ fn motionBlurJitter(pixel: vec2u) -> f32 {
 
   return f32(bits) * 2.3283064365386963e-10 * 2.0 - 1.0;
 }
+`;
+
+/**
+ * Motion blur reconstruction filter
+ *
+ * Tile-based scatter-as-gather: the velocity buffer is reduced to a coarse grid
+ * of dominant motions, each tile takes the largest motion that could reach it
+ * from its neighbours, and every pixel then gathers colour along that motion
+ * weighting each sample by whether it plausibly smeared over the pixel.
+ *
+ * Paper: Guertin, McGuire & Nowrouzezahrai, "A Fast and Stable Feature-Aware
+ * Motion Blur Filter", High Performance Graphics 2014 — Appendix A.
+ * https://casual-effects.com/research/Guertin2014MotionBlur/
+ *
+ * It builds on the tile framework of McGuire, Hennessy, Bukowski & Osman, "A
+ * Reconstruction Filter for Plausible Motion Blur" (I3D 2012), and differs from
+ * it in the four places that matter: samples alternate between the tile's
+ * dominant motion and the pixel's own so a tile whose neighbours disagree does
+ * not smear in a direction nothing there is moving; the centre sample is
+ * weighted and normalised by the sample count rather than special-cased, which
+ * is what stops thin features ghosting; the depth comparison is relative rather
+ * than scaled by a scene-dependent constant; and diagonal tiles are only
+ * considered when their motion actually points inwards.
+ *
+ * `MotionBlurParams`:
+ *
+ * - `tileSize`: tile size in pixels, and so also the longest motion the filter
+ *   can see: the neighbourhood pass reaches exactly one tile out, and motion
+ *   longer than that arrives from a tile nobody looked at.
+ * - `intensity`: fraction of the frame the shutter is open, applied to the
+ *   frame's motion.
+ * - `centerWeightBias`: bias on the centre sample's weight, the paper's gamma.
+ *   Higher keeps more of the unblurred pixel.
+ * - `directionBlend`: how quickly sampling swings from across the motion to
+ *   along it as a pixel's own motion grows, the paper's zeta.
+ * - `jitterScale`: baseline jitter in pixels, the paper's xi, divided by the
+ *   sample count so noise falls as sampling rises without banding taking its
+ *   place.
+ * - `tileBlend`: how far from a tile border the neighbouring tile's motion
+ *   starts being borrowed, the paper's rho. Trades banding at tile edges for
+ *   noise.
+ *
+ * Updates: Damien Seguin (2026-08)
+ *
+ * Requires `math.saturate` and `depthRead`.
+ *
+ * @type {string}
+ * @alias module:shaders.motionBlur
+ */
+export default /* wgsl */ `
+struct MotionBlurParams {
+  inverseProjectionMatrix: mat4x4f,
+  viewportSize: vec2f,
+  texelSize: vec2f,
+  tileSize: f32,
+  intensity: f32,
+  centerWeightBias: f32,
+  directionBlend: f32,
+  jitterScale: f32,
+  tileBlend: f32,
+}
+
+override MOTION_BLUR_SAMPLES: i32 = 35;
+
+${motionBlurZCompare}
+${motionBlurCone}
+${motionBlurCylinder}
+${motionBlurDirection}
+${motionBlurVelocity}
+${motionBlurNeighborMax}
+${motionBlurTileOffset}
+${motionBlurJitter}
 
 fn motionBlurReconstruct(
   uv: vec2f,

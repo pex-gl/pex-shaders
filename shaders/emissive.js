@@ -1,13 +1,18 @@
-// uEmissive: gltf assumes sRGB color, not linear
-// uEmissiveTexture: assumes sRGB color, not linear
 /**
+ * Emissive
+ *
+ * `emissive` and `vColor` are expected sRGB-encoded (decoded here), `tex` as an
+ * `*-srgb` texture (linear when sampled).
+ *
+ * Pass `vColor` as `vec4f(1.0)` and `texCoordTransform` as the identity matrix
+ * when vertex colors / texture coordinate transforms are not in use.
+ *
+ * Requires `encodeDecode` and `textureCoordinates`.
+ *
  * @type {string}
  * @alias module:shaders.emissive
  */
 export default /* wgsl */ `
-// Pass vColor as vec4f(1.0) and texCoordTransform as the identity matrix
-// when vertex colors / texture coordinate transforms are not in use.
-
 fn getEmissive(
   data: ptr<function, PBRData>,
   emissive: vec4f,

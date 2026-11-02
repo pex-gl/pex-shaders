@@ -1,24 +1,30 @@
 /**
- * getDistanceAttenuation: https://seblagarde.files.wordpress.com/2015/07/course_notes_moving_frostbite_to_pbr_v32.pdf
+ * Light shaded by `getSurfaceShading`.
  *
- * sheenBRDF: The Fresnel term may be omitted, i.e., F = 1.
+ * `color.w` is the light's photometric intensity in the unit this integration
+ * needs: illuminance (lx) for a directional light, luminous intensity (cd) for
+ * point and spot, since `intensity * attenuation` is the illuminance reaching
+ * the surface.
  *
- * @type {string}
- * @alias module:shaders.direct
+ * @private
  */
-export default /* wgsl */ `
-// color.w is the light's photometric intensity in the unit this integration
-// needs: illuminance (lx) for a directional light, luminous intensity (cd) for
-// point and spot, since \`intensity * attenuation\` is the illuminance reaching
-// the surface.
+const Light = /* wgsl */ `
 struct Light {
   l: vec3f,
   color: vec4f,
   attenuation: f32,
 };
+`;
 
+/**
+ * Square falloff distance attenuation.
+ *
+ * https://seblagarde.files.wordpress.com/2015/07/course_notes_moving_frostbite_to_pbr_v32.pdf
+ *
+ * @private
+ */
+const getDistanceAttenuation = /* wgsl */ `
 fn getDistanceAttenuation(posToLight: vec3f, falloff: f32) -> f32 {
-  // Square Falloff Attenuation
   let distanceSquare = dot(posToLight, posToLight);
   let factor = distanceSquare * falloff;
   let smoothFactor = saturateF32(1.0 - factor * factor);
@@ -26,23 +32,42 @@ fn getDistanceAttenuation(posToLight: vec3f, falloff: f32) -> f32 {
 
   return attenuation * 1.0 / max(distanceSquare, 1e-4);
 }
+`;
 
+/**
+ * Spot light cone attenuation.
+ *
+ * @private
+ */
+const getAngleAttenuation = /* wgsl */ `
 fn getAngleAttenuation(lightDir: vec3f, l: vec3f, scaleOffset: vec2f) -> f32 {
   let cd = dot(lightDir, l);
   let attenuation = saturateF32(cd * scaleOffset.x + scaleOffset.y);
   return attenuation * attenuation;
 }
+`;
 
-// USE_SHEEN, USE_CLEARCOAT, USE_NORMAL_TEXTURE, USE_CLEARCOAT_NORMAL_TEXTURE,
-// USE_DIFFUSE_TRANSMISSION, USE_VOLUME and USE_TRANSMISSION are expected to be
-// declared as \`override\` bool by the composing pipeline shader.
-
+/**
+ * Sheen BRDF.
+ *
+ * The Fresnel term may be omitted, i.e., F = 1.
+ *
+ * @private
+ */
+const sheenBRDF = /* wgsl */ `
 fn sheenBRDF(data: PBRData, NdotH: f32, NdotV: f32, NdotL: f32) -> vec3f {
   let sheenDistribution = D_Charlie(data.sheenLinearRoughness, NdotH);
   let sheenVisibility = V_Charlie(data.sheenLinearRoughness, NdotV, NdotL, NdotH);
   return data.sheenColor * sheenDistribution * sheenVisibility;
 }
+`;
 
+/**
+ * Clearcoat BRDF.
+ *
+ * @private
+ */
+const clearcoatBRDF = /* wgsl */ `
 fn clearcoatBRDF(data: PBRData, h: vec3f, NoH: f32, LoH: f32, Fcc: ptr<function, f32>) -> f32 {
   var clearcoatNoH = NoH;
   if (USE_NORMAL_TEXTURE || USE_CLEARCOAT_NORMAL_TEXTURE) {
@@ -55,7 +80,21 @@ fn clearcoatBRDF(data: PBRData, h: vec3f, NoH: f32, LoH: f32, Fcc: ptr<function,
   *Fcc = F;
   return D * V * F;
 }
+`;
 
+/**
+ * Surface shading of one light.
+ *
+ * `energyCompensation` scales the base specular lobe back up: single-scatter
+ * Cook-Torrance loses energy at high roughness.
+ *
+ * Direct light uses `NdotL`, but clearcoat needs its own `clearcoatNoL` with a
+ * normal map: with only a base normal map (no clearcoat normal map), the coating
+ * stays smooth on top of the bumpy surface.
+ *
+ * @private
+ */
+const getSurfaceShading = /* wgsl */ `
 fn getSurfaceShading(data: ptr<function, PBRData>, light: Light, illuminated: f32) {
   let N = data.normalWorld;
   let V = data.viewWorld;
@@ -83,9 +122,6 @@ fn getSurfaceShading(data: ptr<function, PBRData>, light: Light, illuminated: f3
   var Fd = DiffuseLambert() * data.diffuseColor;
   let Fr = F * Vis * D;
 
-  // Multiple-scattering compensation for the base specular lobe: single-scatter
-  // Cook-Torrance loses energy at high roughness, so scale it back up. Uses the
-  // same DFG as the indirect (Fdez-Agüera) path to stay consistent.
   let energyCompensation = getEnergyCompensation(data.f0, data.roughness, NdotV);
 
   if (USE_DIFFUSE_TRANSMISSION) {
@@ -115,8 +151,6 @@ fn getSurfaceShading(data: ptr<function, PBRData>, light: Light, illuminated: f3
 
     color *= attenuation * NdotL;
 
-    // direct light still uses NdotL but clear coat needs separate dot product when using normal map
-    // if only normal map is present not clear coat normal map, we will get smooth coating on top of bumpy surface
     if (USE_NORMAL_TEXTURE || USE_CLEARCOAT_NORMAL_TEXTURE) {
       let clearcoatNoL = saturateF32(dot(data.clearcoatNormal, light.l));
       color += clearcoat * clearcoatNoL;
@@ -129,4 +163,24 @@ fn getSurfaceShading(data: ptr<function, PBRData>, light: Light, illuminated: f3
 
   data.directColor += (color * lightColor) * (light.color.w * light.attenuation * illuminated);
 }
+`;
+
+/**
+ * Direct lighting
+ *
+ * Requires `brdf`, `encodeDecode`, `math.saturate` and `transmission`.
+ * Overrides `USE_SHEEN`, `USE_CLEARCOAT`, `USE_NORMAL_TEXTURE`,
+ * `USE_CLEARCOAT_NORMAL_TEXTURE`, `USE_DIFFUSE_TRANSMISSION`, `USE_VOLUME`
+ * and `USE_TRANSMISSION`.
+ *
+ * @type {string}
+ * @alias module:shaders.direct
+ */
+export default /* wgsl */ `
+${Light}
+${getDistanceAttenuation}
+${getAngleAttenuation}
+${sheenBRDF}
+${clearcoatBRDF}
+${getSurfaceShading}
 `;

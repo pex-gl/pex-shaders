@@ -15,12 +15,15 @@
  *
  * Updates: Damien Seguin (2023-10)
  *
+ * `FXAA_EDGE_THRESHOLD_MIN`/`FXAA_EDGE_THRESHOLD_MAX` defaults match "High" quality.
+ *
+ * Requires a `readLumaTexture(tex, texSampler, uv) -> f32` function from the
+ * composing shader.
+ *
  * @type {string}
  * @alias module:shaders.fxaa
  */
 export default /* wgsl */ `
-// FXAA_EDGE_THRESHOLD_MIN/MAX are expected to be declared as \`override\` f32
-// by the composing pipeline shader (defaults below match "High" quality).
 override FXAA_EDGE_THRESHOLD_MIN: f32 = 0.0312; // 1 / 32
 override FXAA_EDGE_THRESHOLD_MAX: f32 = 0.125; // 1 / 8
 
@@ -43,7 +46,6 @@ fn FXAA_QUALITY(q: i32) -> f32 {
   return 1.5;
 }
 
-// Performs FXAA post-process anti-aliasing as described in the Nvidia FXAA white paper and the associated shader code.
 fn fxaa(
   lumaTexture: texture_2d<f32>,
   lumaTextureSampler: sampler,

@@ -8,11 +8,16 @@
  *
  * Reference Implementation: https://github.com/keijiro/KinoBloom
  *
+ * - `downsampleBox`: 4x4 box filter plus the center tap (5 taps, center-weighted).
+ * - `downsampleBoxAntiFlicker`: 4x4 box filter + Karis's luma weighted average
+ *   anti-flicker filter (using max component brightness instead of luma).
+ *
+ * Requires `math.max3`.
+ *
  * @type {string}
  * @alias module:shaders.downsample
  */
 export default /* wgsl */ `
-// 4x4 box filter
 fn downsampleBox(
   tex: texture_2d<f32>,
   texSampler: sampler,
@@ -32,8 +37,6 @@ fn downsampleBox(
   ) / 5.0 * intensity;
 }
 
-// 4x4 box filter + Karis's luma weighted average anti-flicker filter (using
-// max component brightness instead of luma)
 fn downsampleBoxAntiFlicker(
   tex: texture_2d<f32>,
   texSampler: sampler,

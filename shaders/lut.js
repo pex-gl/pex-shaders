@@ -1,4 +1,9 @@
 /**
+ * LUT
+ *
+ * Color grading through a 64³ lookup table laid out as 8×8 tiles of 64×64 in a
+ * square `lookupTable` texture of `lutSize` pixels (512).
+ *
  * @type {string}
  * @alias module:shaders.lut
  */

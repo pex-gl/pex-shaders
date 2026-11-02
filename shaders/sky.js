@@ -18,6 +18,15 @@
  * Updates: Marcin Ignac http://twitter.com/marcinignac (2015-09) and Damien
  * Seguin (2023-10)
  *
+ * `cutoffAngle` and `steepness` are an earth shadow hack. `MieConst` and
+ * `totalRayleighConst` are the Mie and Rayleigh coefficients for the primaries.
+ * `rayleighZenithLength` and `mieZenithLength` are the optical length at zenith
+ * for molecules.
+ *
+ * `zenithAngle` is cut off at 90° to avoid a singularity in `divider`.
+ *
+ * Requires `math.PI` and `math.saturate`.
+ *
  * @type {string}
  * @alias module:shaders.sky
  */
@@ -37,14 +46,11 @@ const skyE: f32 = 2.71828182845904523536028747135266249775724709369995957;
 
 const EE: f32 = 1000.0;
 
-// earth shadow hack
 const cutoffAngle: f32 = 1.6110731556870734; // pi/1.95
 const steepness: f32 = 1.5;
 
-// mie coefficients for the primaries
 const MieConst: vec3f = vec3f(1.8399918514433978E14, 2.7798023919660528E14, 4.0790479543861094E14);
 
-// rayleigh coefficients for the primaries
 const totalRayleighConst: vec3f = vec3f(5.804542996261093E-6, 1.3562911419845635E-5, 3.0265902468824876E-5);
 
 fn sunIntensity(zenithAngleCosIn: f32) -> f32 {
@@ -64,7 +70,7 @@ fn skyVertex(sunPosition: vec3f, parameters: vec4f) -> SkyData {
   sky.sunfade = 1.0 - saturateF32(1.0 - exp(sunPosition.y / 450000.0));
   sky.sunE = sunIntensity(dot(sky.sunDirection, skyUp));
 
-  // extinction (absorbtion + out scattering)
+  // extinction (absorption + out scattering)
   let rayleighCoefficient = parameters.y - (1.0 * (1.0 - sky.sunfade));
   sky.betaR = totalRayleighConst * rayleighCoefficient;
   sky.betaM = totalMie(parameters.x) * parameters.z;
@@ -73,7 +79,6 @@ fn skyVertex(sunPosition: vec3f, parameters: vec4f) -> SkyData {
   return sky;
 }
 
-// optical length at zenith for molecules
 const rayleighZenithLength: f32 = 8.4E3;
 const mieZenithLength: f32 = 1.25E3;
 
@@ -98,7 +103,6 @@ fn skyFrag(directionIn: vec3f, sky: SkyData) -> vec3f {
   let direction = normalize(directionIn);
 
   // optical length
-  // cutoff angle at 90 to avoid singularity in next formula.
   let zenithAngle = acos(max(0.0, dot(skyUp, direction)));
   let divider = cos(zenithAngle) + 0.15 * pow(93.885 - ((zenithAngle * 180.0) / PI), -1.253);
   let sR = rayleighZenithLength / divider;

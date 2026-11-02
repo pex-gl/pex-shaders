@@ -1,12 +1,31 @@
-// Percentage-Closer Soft Shadows (PCSS)
-// Papers:
-// - https://developer.download.nvidia.com/shaderlibrary/docs/shadow_PCSS.pdf
-// - https://www.gamedevs.org/uploads/advanced-soft-shadow-mapping-techniques.pdf
-//
-// Depth-texture variant: the blocker search reads raw depth (textureLoad for 2D,
-// textureSampleLevel for cubes) and the penumbra filter uses the comparison
-// sampler (2D) or manual compare (cube). Depth bias is applied by the shadow
-// pass rasterizer (slope-scaled), so no shader-side slope bias is needed here.
+/**
+ * Percentage-Closer Soft Shadows (PCSS)
+ * Papers:
+ * - https://developer.download.nvidia.com/shaderlibrary/docs/shadow_PCSS.pdf
+ * - https://www.gamedevs.org/uploads/advanced-soft-shadow-mapping-techniques.pdf
+ *
+ * Depth-texture variant: the blocker search reads raw depth (textureLoad for 2D,
+ * textureSampleLevel for cubes) and the penumbra filter uses the comparison
+ * sampler (2D) or manual compare (cube). Depth bias is applied by the shadow
+ * pass rasterizer (slope-scaled), so no shader-side slope bias is needed here.
+ *
+ * `vogelDiskSample` is a golden-angle spiral on the unit disk that stays evenly
+ * distributed for any sample count. A fixed table only distributes evenly at
+ * its full length: a shorter blocker search (first N of a longer table)
+ * clusters toward the centre and never reaches the disk edge, under-sampling
+ * the wide search footprint of a perspective light and biasing the blocker
+ * average. `phase` rotates the whole spiral: per-pixel noise decorrelates
+ * neighbours so the kernel dithers instead of banding.
+ *
+ * `depthGradient` is the receiver-plane depth bias: it solves d(depth)/d(uv)
+ * from screen-space derivatives of the light-space (uv, depth), so the shadow
+ * compare tracks the receiver's own slope across the filter kernel. Without it
+ * a surface tilted in light space self-shadows (its up-slope neighbours read as
+ * occluders). Must be called in uniform control flow (uses derivatives).
+ * Shadow Mapping: GPU-based Tips and Techniques, p41.
+ *
+ * @private
+ */
 const PCSSCommon = /* wgsl */ `
 override PCSS_BLOCKER_SEARCH_NUM_SAMPLES: i32 = 25;
 override PCSS_PCF_NUM_SAMPLES: i32 = 64;
@@ -16,13 +35,6 @@ fn interleavedGradientNoise(fragCoord: vec2f) -> f32 {
   return fract(magic.z * fract(dot(fragCoord, magic.xy)));
 }
 
-// Vogel disk sample on the unit disk: a golden-angle spiral that stays evenly
-// distributed for ANY sample count. A fixed table only distributes evenly at its
-// full length, so a shorter blocker search (first N of a longer table) clusters
-// toward the centre and never reaches the disk edge — under-sampling the wide
-// search footprint of a perspective light and biasing the blocker average.
-// "phase" rotates the whole spiral; feeding it per-pixel noise decorrelates
-// neighbours so the kernel dithers instead of banding.
 fn vogelDiskSample(i: i32, count: i32, phase: f32) -> vec2f {
   let GOLDEN_ANGLE = 2.399963229728653;
   let radius = sqrt((f32(i) + 0.5) / f32(count));
@@ -30,12 +42,6 @@ fn vogelDiskSample(i: i32, count: i32, phase: f32) -> vec2f {
   return vec2f(radius * cos(theta), radius * sin(theta));
 }
 
-// Receiver-plane depth bias: solve d(depth)/d(uv) from screen-space derivatives
-// of the light-space (uv, depth), so the shadow compare tracks the receiver's
-// own slope across the filter kernel. Without it a surface tilted in light space
-// self-shadows (its up-slope neighbours read as occluders). Must be called in
-// uniform control flow (uses derivatives). Shadow Mapping: GPU-based Tips and
-// Techniques, p41.
 fn depthGradient(uv: vec2f, z: f32) -> vec2f {
   let dx = vec3f(dpdx(uv), dpdx(z));
   let dy = vec3f(dpdy(uv), dpdy(z));
@@ -50,6 +56,30 @@ fn depthGradient(uv: vec2f, z: f32) -> vec2f {
 }
 `;
 
+/**
+ * `PCSSFindBlocker2D` and `PCSSPCFFilter2D` clamp the receiver-plane bias to
+ * `min(0, ·)` so it only cancels up-slope self-shadowing: a depth bias must
+ * reject self-shadowing, never accept more occluders. The unclamped form runs
+ * past the far plane on the down-slope side of a large perspective search and
+ * counts the background as a blocker, collapsing the penumbra to a hard edge.
+ *
+ * `receiverDepth` is linear eye-space distance from the light (the paper's z),
+ * which PCSS works in.
+ *
+ * `searchWidthUV` is the light's footprint on the shadow map: constant for a
+ * parallel (orthographic) light, foreshortened by distance for a perspective
+ * one.
+ *
+ * `filterRadiusUV` grows with the blocker→receiver separation:
+ * - Parallel light (sun): linearly, at a constant rate set by the light's
+ *   angular size. Normalizing by frustum depth keeps softness independent of
+ *   the (auto-fit) shadow camera placement, and avoids the distance-to-apex
+ *   division that only applies to perspective.
+ * - Perspective light: NVIDIA PCSS, similar triangles about the apex, projected
+ *   to the near plane where `radiusUV` is measured.
+ *
+ * @private
+ */
 const PCSS = /* wgsl */ `
 fn PCSSFindBlocker2D(
   depths: texture_depth_2d_array,
@@ -71,11 +101,6 @@ fn PCSSFindBlocker2D(
     let offset = vogelDiskSample(i, PCSS_BLOCKER_SEARCH_NUM_SAMPLES, phase) * searchWidthUV;
     let coord = vec2i(clamp((uv + offset) * size, vec2f(0.0), maxCoord));
     let depth = textureLoad(depths, coord, layer, 0);
-    // Receiver-plane bias, clamped so it can only tighten the test (min(0, ·)): a
-    // depth bias must reject self-shadowing, never accept more occluders. The
-    // unclamped form runs past the far plane on the down-slope side of a large
-    // perspective search and counts the background as a blocker, collapsing the
-    // penumbra to a hard edge.
     if (depth < compare + min(0.0, dot(dzDuv, offset))) {
       *blockerSum += linearizeDepthZO(depth, near, far, ortho);
       *numBlockers += 1.0;
@@ -96,8 +121,6 @@ fn PCSSPCFFilter2D(
   var result = 0.0;
   for (var i = 0; i < PCSS_PCF_NUM_SAMPLES; i++) {
     let offset = vogelDiskSample(i, PCSS_PCF_NUM_SAMPLES, phase) * filterRadiusUV;
-    // One-sided receiver-plane bias (see PCSSFindBlocker2D): only cancel up-slope
-    // self-shadowing, never darken the down-slope side or the background.
     result += texture2DCompare(depths, depthSampler, layer, uv + offset, compare + min(0.0, dot(dzDuv, offset)));
   }
   return result / f32(PCSS_PCF_NUM_SAMPLES);
@@ -117,16 +140,11 @@ fn PCSS(
   ortho: bool,
   fragCoord: vec2f
 ) -> f32 {
-  // Per-pixel rotation of the sampling spiral: decorrelates neighbours so the
-  // penumbra dithers rather than bands.
   let phase = interleavedGradientNoise(fragCoord) * TWO_PI;
 
-  // PCSS works in linear eye-space distance from the light (the paper's z).
   let receiverDepth = linearizeDepthZO(compare, near, far, ortho);
 
-  // STEP 1: blocker search (raw depth). The search region is the light's
-  // footprint on the shadow map: constant for a parallel (orthographic) light,
-  // foreshortened by distance for a perspective one.
+  // STEP 1: blocker search (raw depth)
   let searchWidthUV = select(
     radiusUV * (receiverDepth - near) / receiverDepth,
     radiusUV,
@@ -142,18 +160,12 @@ fn PCSS(
   }
   let avgBlockerDepth = blockerSum / numBlockers;
 
-  // STEP 2: penumbra size. The blocker→receiver separation drives the softness.
+  // STEP 2: penumbra size
   let separation = max(receiverDepth - avgBlockerDepth, 0.0);
   var filterRadiusUV: vec2f;
   if (ortho) {
-    // Parallel light (sun): the penumbra grows linearly with separation at a
-    // constant rate set by the light's angular size. Normalizing by frustum depth
-    // keeps softness independent of the (auto-fit) shadow camera placement, and
-    // avoids the distance-to-apex division that only applies to perspective.
     filterRadiusUV = (separation / max(far - near, 1e-4)) * radiusUV;
   } else {
-    // Perspective light: NVIDIA PCSS — similar triangles about the apex, projected
-    // to the near plane where radiusUV is measured.
     let penumbra = separation / max(avgBlockerDepth, 1e-4);
     filterRadiusUV = penumbra * radiusUV * (near / receiverDepth);
   }
@@ -163,6 +175,19 @@ fn PCSS(
 }
 `;
 
+/**
+ * `T` and `B` form a tangent basis perpendicular to the sampling direction, so
+ * the disk offsets stay tangent to the cube regardless of the face sampled.
+ *
+ * `angularLightSize` is the light disk's angular size seen from the receiver
+ * (world radius over distance), as `compare` is the receiver's radial distance
+ * normalized by `far`.
+ *
+ * `penumbra` uses similar triangles about the light: `far` cancels in the
+ * normalized-distance ratio.
+ *
+ * @private
+ */
 const PCSSCube = /* wgsl */ `
 fn PCSSFindBlockerCube(
   depths: texture_depth_cube_array,
@@ -221,14 +246,10 @@ fn PCSSCube(
   let phase = interleavedGradientNoise(fragCoord) * TWO_PI;
   let dir = normalize(direction);
 
-  // Tangent basis perpendicular to the sampling direction so the disk offsets stay
-  // tangent to the cube regardless of the face being sampled.
   let up = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(dir.y) > 0.999);
   let T = normalize(cross(up, dir));
   let B = cross(dir, T);
 
-  // Angular size of the light disk as seen from the receiver (world radius over
-  // distance); compare is the receiver's radial distance normalized by far.
   let angularLightSize = radius / max(compare * far, 1e-4);
 
   // STEP 1: blocker search
@@ -241,8 +262,7 @@ fn PCSSCube(
   }
   let avgBlockerDepth = blockerSum / numBlockers;
 
-  // STEP 2: penumbra size (similar triangles about the light; far cancels in the
-  // normalized-distance ratio).
+  // STEP 2: penumbra size
   let penumbra = max(compare - avgBlockerDepth, 0.0) / max(avgBlockerDepth, 1e-4);
   let filterRadius = penumbra * angularLightSize;
 

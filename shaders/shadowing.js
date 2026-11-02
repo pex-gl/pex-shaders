@@ -2,11 +2,26 @@ import { PCF, PCFCube } from "./pcf.js";
 import { PCSSCommon, PCSS, PCSSCube } from "./pcss.js";
 
 /**
- * Modern shadowing: depth textures sampled with a comparison sampler (2D) for
- * hardware PCF, or a regular sampler (cube, manual compare). `compare` is the
- * receiver's clip-space [0, 1] depth in the light projection; slope-scaled depth
- * bias is applied by the shadow pass rasterizer, not here. Requires depth-read
- * (linearizeDepthZO), TWO_PI and the PBR PCF/PCSS shaders.
+ * Shadowing
+ *
+ * Depth textures sampled with a comparison sampler (2D) for hardware PCF, or a
+ * regular sampler (cube, manual compare). Slope-scaled depth bias is applied by
+ * the shadow pass rasterizer, not here. Includes PCF and PCSS.
+ *
+ * `compare` is the receiver's clip-space [0, 1] depth in the light projection
+ * for `getShadow`, and its normalized radial distance for `getPunctualShadow`.
+ * Outside the shadow frustum (uv or `compare` beyond [0, 1]) there is no
+ * occluder information: both treat the receiver as lit.
+ *
+ * `normalOffsetBias` shifts the shadow lookup off the receiver along its world
+ * normal by a few shadow texels before projecting into the light.
+ * `texelWorldSize` is one shadow texel in world units at the receiver. Needing
+ * no screen-space derivatives, it stays valid where the *camera* grazes the
+ * receiver, which is where the receiver-plane bias degenerates and acne appears.
+ * The offset grows as the *light* direction gets tangent, as there's a larger
+ * depth slope to hide.
+ *
+ * Requires `depthRead` and `math.TWO_PI`.
  *
  * @type {string}
  * @alias module:shaders.shadowing
@@ -17,13 +32,6 @@ ${PCSSCommon}
 override SHADOW_QUALITY: i32 = 3;
 override SHADOW_NORMAL_OFFSET: f32 = 2.0;
 
-// Normal-offset bias: shift the shadow lookup off the receiver surface along its
-// world normal by a few shadow texels before projecting into the light. It needs
-// no screen-space derivatives, so unlike the receiver-plane bias it stays valid
-// where the *camera* grazes the receiver — exactly where that derivative-based
-// bias degenerates and acne appears. The offset grows as the *light* direction
-// gets tangent (larger depth slope to hide). texelWorldSize is one shadow texel
-// in world units at the receiver.
 fn normalOffsetBias(positionWorld: vec3f, normalWorld: vec3f, NdotL: f32, texelWorldSize: f32) -> vec3f {
   let slope = clamp(1.0 - NdotL, 0.0, 1.0);
   return positionWorld + normalWorld * (texelWorldSize * SHADOW_NORMAL_OFFSET * (1.0 + slope));
@@ -46,8 +54,6 @@ fn getShadow(
   ortho: bool,
   fragCoord: vec2f
 ) -> f32 {
-  // SHADOW_QUALITY is an override (uniform across the draw), so branching on it
-  // alone keeps derivative-free comparison sampling out of non-uniform flow.
   var result = 1.0;
   if (SHADOW_QUALITY == 1 || SHADOW_QUALITY == 2) {
     result = texture2DCompare(depths, depthSampler, layer, uv, compare);
@@ -59,8 +65,6 @@ fn getShadow(
     result = PCSS(depths, depthSampler, layer, size, uv, compare, near, far, radiusUV, dzDuv, ortho, fragCoord);
   }
 
-  // Outside the shadow frustum (uv or depth beyond [0, 1]) there is no occluder
-  // information: treat as lit rather than shadowed.
   let inBounds =
     uv.x >= 0.0 && uv.y >= 0.0 && uv.x <= 1.0 && uv.y <= 1.0 &&
     compare >= 0.0 && compare <= 1.0;
@@ -81,7 +85,6 @@ fn getPunctualShadow(
   far: f32,
   fragCoord: vec2f
 ) -> f32 {
-  // Beyond the cube far plane there is no occluder information: treat as lit.
   if (SHADOW_QUALITY == 0 || compare >= 1.0) {
     return 1.0;
   }

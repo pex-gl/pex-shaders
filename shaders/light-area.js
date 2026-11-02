@@ -1,8 +1,22 @@
 /**
+ * Area light
+ *
  * Real-Time Polygonal-Light Shading with Linearly Transformed Cosines.
  * Eric Heitz, Jonathan Dupuy, Stephen Hill and David Neubelt.
  * ACM Transactions on Graphics (Proceedings of ACM SIGGRAPH 2016) 35(4), 2016.
  * Project page: https://eheitzresearch.wordpress.com/415-2/
+ *
+ * `lightUV` flips y: clip space y points up, texture v points down.
+ *
+ * `dzDuv` is computed before the `castShadows` branch: the receiver-plane bias
+ * uses screen-space derivatives, which need uniform control flow.
+ *
+ * `light.color.w` is luminance (cd/m²), derived by pex-renderer from the light's
+ * luminous power. The linearly transformed cosines integrate against an emitter
+ * of unit luminance, so it scales both lobes: `spec` already carries the
+ * split-sum DFG from the LUT, `diff` is the form factor.
+ *
+ * Requires `encodeDecode`, `math.random`, `math.saturate` and `shadowing`.
  *
  * @type {string}
  * @alias module:shaders.lightArea
@@ -585,13 +599,10 @@ fn EvaluateAreaLight(
   let lightViewPosition = light.viewMatrix * vec4f(positionWorld, 1.0);
   let lightDeviceCoordsPosition = light.projectionMatrix * lightViewPosition;
   let lightDeviceCoordsPositionNormalized = lightDeviceCoordsPosition.xyz / lightDeviceCoordsPosition.w;
-  // WebGPU texture origin is top-left, so flip v relative to clip space.
   let lightUV = vec2f(
     lightDeviceCoordsPositionNormalized.x * 0.5 + 0.5,
     0.5 - lightDeviceCoordsPositionNormalized.y * 0.5,
   );
-  // Computed here (uniform control flow) so the receiver-plane bias can use
-  // screen-space derivatives; the shadow lookup below is behind a branch.
   let dzDuv = depthGradient(lightUV, lightDeviceCoordsPositionNormalized.z);
 
   var illuminated = 1.0;
@@ -675,10 +686,6 @@ fn EvaluateAreaLight(
 
     diff *= (1.0 - data.transmission);
 
-    // The linearly transformed cosines integrate against an emitter of unit
-    // luminance, so color.w — the luminance systems/light.ts derived from the
-    // light's luminous power — scales both lobes. The specular term already
-    // carries the split-sum DFG from the LUT, the diffuse one is the form factor.
     let lightColor = decode(light.color, SRGB).xyz * (light.color.w * illuminated);
     data.directColor += lightColor * (data.diffuseColor * diff + spec);
   }

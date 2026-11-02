@@ -5,6 +5,8 @@
 //
 // color *= smoothstep(radius + (uFStop / intensity), radius + (uFStop / intensity), distance(uv, center));
 /**
+ * Vignette
+ *
  * @type {string}
  * @alias module:shaders.vignette
  */

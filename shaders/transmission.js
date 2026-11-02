@@ -1,12 +1,20 @@
 /**
- * @type {string}
- * @alias module:shaders.transmission
+ * Transmission from the factor.
+ *
+ * @private
  */
-export default /* wgsl */ `
+const getTransmission = /* wgsl */ `
 fn getTransmission(data: ptr<function, PBRData>, transmission: f32) {
   data.transmission = transmission;
 }
+`;
 
+/**
+ * Transmission from the factor and texture.
+ *
+ * @private
+ */
+const getTransmissionTextured = /* wgsl */ `
 fn getTransmissionTextured(
   data: ptr<function, PBRData>,
   transmission: f32,
@@ -18,49 +26,89 @@ fn getTransmissionTextured(
   let texCoord = getTextureCoordinatesTransformed(*data, texCoordIndex, texCoordTransform);
   data.transmission = transmission * textureSample(tex, texSampler, texCoord).x;
 }
+`;
 
+/**
+ * Roughness scaled with IOR, so that an IOR of 1.0 results in no microfacet
+ * refraction and an IOR of 1.5 results in the default amount of microfacet
+ * refraction.
+ *
+ * @private
+ */
+const applyIorToRoughness = /* wgsl */ `
 fn applyIorToRoughness(roughness: f32, ior: f32) -> f32 {
-  // Scale roughness with IOR so that an IOR of 1.0 results in no microfacet refraction and
-  // an IOR of 1.5 results in the default amount of microfacet refraction.
   return roughness * saturateF32(ior * 2.0 - 2.0);
 }
+`;
 
+/**
+ * Refracted ray through the volume.
+ *
+ * `modelScale` is the rotation-independent scaling of the model matrix, as the
+ * thickness is specified in local space.
+ *
+ * @private
+ */
+const getVolumeTransmissionRay = /* wgsl */ `
 fn getVolumeTransmissionRay(n: vec3f, v: vec3f, thickness: f32, ior: f32, modelMatrix: mat4x4f) -> vec3f {
-  // Direction of refracted light.
   let refractionVector = refract(-v, normalize(n), 1.0 / ior);
 
-  // Compute rotation-independant scaling of the model matrix.
   var modelScale: vec3f;
   modelScale.x = length(modelMatrix[0].xyz);
   modelScale.y = length(modelMatrix[1].xyz);
   modelScale.z = length(modelMatrix[2].xyz);
 
-  // The thickness is specified in local space.
   return normalize(refractionVector) * thickness * modelScale;
 }
+`;
 
-// WGSL has no isInf builtin: doubling a true IEEE-754 infinity leaves it
-// unchanged, which is a portable way to detect it.
+/**
+ * Whether `x` is an IEEE-754 infinity: doubling one leaves it unchanged.
+ *
+ * @private
+ */
+const isInfF32 = /* wgsl */ `
 fn isInfF32(x: f32) -> bool {
   return x != 0.0 && x * 2.0 == x;
 }
+`;
 
-// Compute attenuated light as it travels through a volume.
+/**
+ * Light attenuated as it travels through a volume, using Beer's law.
+ *
+ * An `attenuationDistance` of zero or infinity means +∞: the transmitted color
+ * is not attenuated at all.
+ *
+ * @private
+ */
+const applyVolumeAttenuation = /* wgsl */ `
 fn applyVolumeAttenuation(radiance: vec3f, transmissionDistance: f32, attenuationColor: vec3f, attenuationDistance: f32) -> vec3f {
   if (isInfF32(attenuationDistance) || attenuationDistance == 0.0) {
-    // Attenuation distance is +∞ (which we indicate by zero or infinity), i.e. the transmitted color is not attenuated at all.
     return radiance;
   } else {
-    // Compute light attenuation using Beer's law.
     let transmittance = pow(attenuationColor, vec3f(transmissionDistance / attenuationDistance));
     return transmittance * radiance;
   }
 }
+`;
 
+/**
+ * Thickness from the factor.
+ *
+ * @private
+ */
+const getThickness = /* wgsl */ `
 fn getThickness(data: ptr<function, PBRData>, thickness: f32) {
   data.thickness = thickness;
 }
+`;
 
+/**
+ * Thickness from the factor and texture.
+ *
+ * @private
+ */
+const getThicknessTextured = /* wgsl */ `
 fn getThicknessTextured(
   data: ptr<function, PBRData>,
   thickness: f32,
@@ -72,13 +120,27 @@ fn getThicknessTextured(
   let texCoord = getTextureCoordinatesTransformed(*data, texCoordIndex, texCoordTransform);
   data.thickness = thickness * textureSample(tex, texSampler, texCoord).y;
 }
+`;
 
+/**
+ * Volume attenuation color and distance.
+ *
+ * @private
+ */
+const getAttenuation = /* wgsl */ `
 fn getAttenuation(data: ptr<function, PBRData>, attenuationColor: vec3f, attenuationDistance: f32) {
   data.attenuationColor = attenuationColor;
   data.attenuationDistance = attenuationDistance;
 }
+`;
 
-// USE_VOLUME is expected to be declared as \`override\` bool by the composing pipeline shader.
+/**
+ * Diffuse transmission thickness, scaled by the model's average scale with
+ * `USE_VOLUME`.
+ *
+ * @private
+ */
+const applyDiffuseTransmissionThickness = /* wgsl */ `
 fn applyDiffuseTransmissionThickness(data: ptr<function, PBRData>, modelMatrix: mat4x4f) {
   if (USE_VOLUME) {
     data.diffuseTransmissionThickness = data.thickness
@@ -87,7 +149,14 @@ fn applyDiffuseTransmissionThickness(data: ptr<function, PBRData>, modelMatrix: 
     data.diffuseTransmissionThickness = 1.0;
   }
 }
+`;
 
+/**
+ * Diffuse transmission from the factors.
+ *
+ * @private
+ */
+const getDiffuseTransmission = /* wgsl */ `
 fn getDiffuseTransmission(
   data: ptr<function, PBRData>,
   diffuseTransmission: f32,
@@ -98,10 +167,17 @@ fn getDiffuseTransmission(
   data.diffuseTransmissionColor = diffuseTransmissionColor;
   applyDiffuseTransmissionThickness(data, modelMatrix);
 }
+`;
 
-// diffuseTransmissionTexture only (no diffuseTransmissionColorTexture): the
-// transmission factor is sampled from its alpha channel, the color stays the
-// raw factor untinted by any texture.
+/**
+ * Diffuse transmission with the strength texture only (no color texture).
+ *
+ * The transmission factor is sampled from its alpha channel, the color stays the
+ * raw factor untinted by any texture.
+ *
+ * @private
+ */
+const getDiffuseTransmissionStrengthTextured = /* wgsl */ `
 fn getDiffuseTransmissionStrengthTextured(
   data: ptr<function, PBRData>,
   diffuseTransmission: f32,
@@ -117,10 +193,17 @@ fn getDiffuseTransmissionStrengthTextured(
   data.diffuseTransmissionColor = diffuseTransmissionColor;
   applyDiffuseTransmissionThickness(data, modelMatrix);
 }
+`;
 
-// diffuseTransmissionColorTexture only (no diffuseTransmissionTexture): the
-// color factor is tinted by the texture's RGB, the transmission strength
-// stays the raw factor untouched by any texture.
+/**
+ * Diffuse transmission with the color texture only (no strength texture).
+ *
+ * The color factor is tinted by the texture's RGB, the transmission strength
+ * stays the raw factor untouched by any texture.
+ *
+ * @private
+ */
+const getDiffuseTransmissionColorTextured = /* wgsl */ `
 fn getDiffuseTransmissionColorTextured(
   data: ptr<function, PBRData>,
   diffuseTransmission: f32,
@@ -136,7 +219,14 @@ fn getDiffuseTransmissionColorTextured(
   data.diffuseTransmissionColor = diffuseTransmissionColor * textureSample(colorTex, colorTexSampler, colorTexCoord).xyz;
   applyDiffuseTransmissionThickness(data, modelMatrix);
 }
+`;
 
+/**
+ * Diffuse transmission with both the strength and color textures.
+ *
+ * @private
+ */
+const getDiffuseTransmissionTextured = /* wgsl */ `
 fn getDiffuseTransmissionTextured(
   data: ptr<function, PBRData>,
   diffuseTransmission: f32,
@@ -161,8 +251,19 @@ fn getDiffuseTransmissionTextured(
   data.diffuseTransmissionColor = tintedDiffuseTransmissionColor;
   applyDiffuseTransmissionThickness(data, modelMatrix);
 }
+`;
 
-// "Mipped Bicubic Texture Filtering" (https://www.shadertoy.com/view/4df3Dn)
+/**
+ * Mipped bicubic texture filtering.
+ *
+ * https://www.shadertoy.com/view/4df3Dn
+ *
+ * `textureBicubicG0`/`textureBicubicG1` are the two amplitude functions,
+ * `textureBicubicH0`/`textureBicubicH1` the two offset functions.
+ *
+ * @private
+ */
+const textureBicubic = /* wgsl */ `
 const ONE_OVER_SIX: f32 = 1.0 / 6.0;
 
 fn textureBicubicW0(a: f32) -> f32 {
@@ -181,7 +282,6 @@ fn textureBicubicW3(a: f32) -> f32 {
   return ONE_OVER_SIX * (a * a * a);
 }
 
-// g0 and g1 are the two amplitude functions
 fn textureBicubicG0(a: f32) -> f32 {
   return textureBicubicW0(a) + textureBicubicW1(a);
 }
@@ -190,7 +290,6 @@ fn textureBicubicG1(a: f32) -> f32 {
   return textureBicubicW2(a) + textureBicubicW3(a);
 }
 
-// h0 and h1 are the two offset functions
 fn textureBicubicH0(a: f32) -> f32 {
   return -1.0 + textureBicubicW1(a) / (textureBicubicW0(a) + textureBicubicW1(a));
 }
@@ -237,4 +336,39 @@ fn textureBicubic(tex: texture_2d<f32>, texSampler: sampler, uv: vec2f, lod: f32
 
   return mix(floorSample, ceilSample, fract(lod));
 }
+`;
+
+/**
+ * Transmission
+ *
+ * Transmission, volume and diffuse transmission inputs, and the bicubic sampling
+ * of the captured framebuffer.
+ *
+ * Textures are expected linear (transmission in R, thickness in G, diffuse
+ * transmission in A), except the diffuse transmission color texture, expected
+ * as an `*-srgb` texture (linear when sampled). `attenuationColor` and
+ * `diffuseTransmissionColor` are expected linear.
+ *
+ * Requires `math.saturate` and `textureCoordinates`.
+ * Overrides `USE_VOLUME`.
+ *
+ * @type {string}
+ * @alias module:shaders.transmission
+ */
+export default /* wgsl */ `
+${getTransmission}
+${getTransmissionTextured}
+${applyIorToRoughness}
+${getVolumeTransmissionRay}
+${isInfF32}
+${applyVolumeAttenuation}
+${getThickness}
+${getThicknessTextured}
+${getAttenuation}
+${applyDiffuseTransmissionThickness}
+${getDiffuseTransmission}
+${getDiffuseTransmissionStrengthTextured}
+${getDiffuseTransmissionColorTextured}
+${getDiffuseTransmissionTextured}
+${textureBicubic}
 `;

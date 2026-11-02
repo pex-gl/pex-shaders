@@ -1,15 +1,13 @@
 /**
- * @type {string}
- * @alias module:shaders.indirect
+ * Prefiltered specular radiance from the native cubemap.
+ *
+ * Perceptual roughness maps linearly to lod because each mip was prefiltered at
+ * `roughness = mip / (numMipLevels - 1)`; trilinear filtering interpolates
+ * between levels.
+ *
+ * @private
  */
-export default /* wgsl */ `
-// USE_REFLECTION_PROBES, USE_CLEARCOAT, USE_NORMAL_TEXTURE, USE_CLEARCOAT_NORMAL_TEXTURE,
-// USE_SHEEN, USE_TRANSMISSION, USE_DISPERSION, USE_DIFFUSE_TRANSMISSION and USE_VOLUME
-// are expected to be declared as \`override\` bool by the composing pipeline shader.
-
-// Prefiltered specular radiance from the native cubemap. Perceptual roughness
-// maps linearly to lod because each mip was prefiltered at roughness =
-// mip / (numMipLevels - 1); trilinear filtering interpolates between levels.
+const getPrefilteredReflection = /* wgsl */ `
 fn getPrefilteredReflection(
   reflected: vec3f,
   roughness: f32,
@@ -20,10 +18,18 @@ fn getPrefilteredReflection(
   let lod = roughness * (numMipLevels - 1.0);
   return textureSampleLevel(prefilteredMap, prefilteredMapSampler, reflected, lod).rgb;
 }
+`;
 
-// Diffuse irradiance reconstructed from L2 SH. The coefficients already fold in
-// the cosine-lobe convolution and 1/π (see shaders/reflection-probe.ts), so this
-// returns diffuse radiance directly. Basis/index order must match the projection.
+/**
+ * Diffuse irradiance reconstructed from L2 SH.
+ *
+ * The coefficients already fold in the cosine-lobe convolution and 1/π (see
+ * pex-renderer's reflection probe shader), so it returns diffuse radiance
+ * directly. Basis/index order must match the projection.
+ *
+ * @private
+ */
+const shIrradiance = /* wgsl */ `
 fn shIrradiance(sh: array<vec4f, 9>, n: vec3f) -> vec3f {
   let b = array<f32, 9>(
     0.282095,
@@ -40,8 +46,19 @@ fn shIrradiance(sh: array<vec4f, 9>, n: vec3f) -> vec3f {
   for (var k = 0; k < 9; k++) { result += sh[k].rgb * b[k]; }
   return max(result, vec3f(0.0));
 }
+`;
 
-// https://google.github.io/filament/Filament.md.html#lighting/imagebasedlights/clearcoat
+/**
+ * Clearcoat image based lighting.
+ *
+ * https://google.github.io/filament/Filament.md.html#lighting/imagebasedlights/clearcoat
+ *
+ * `clearcoatNoV` is a Fresnel term between two true-world-space vectors, so it
+ * stays unrotated; only the environment sample direction is rotated.
+ *
+ * @private
+ */
+const evaluateClearcoatIBL = /* wgsl */ `
 fn evaluateClearcoatIBL(
   data: PBRData,
   ao: f32,
@@ -53,14 +70,11 @@ fn evaluateClearcoatIBL(
   numMipLevels: f32
 ) {
   var clearcoatNoV = data.NdotV;
-  // clearcoatNoV is a Fresnel term between two true-world-space vectors, so
-  // it stays unrotated; only the environment sample direction is rotated.
   var clearcoatR = rotation * data.reflectionWorld;
   if (USE_NORMAL_TEXTURE || USE_CLEARCOAT_NORMAL_TEXTURE) {
     clearcoatNoV = abs(dot(data.clearcoatNormal, data.viewWorld)) + FLT_EPS;
     clearcoatR = rotation * reflect(-data.viewWorld, data.clearcoatNormal);
   }
-  // The clear coat layer assumes an IOR of 1.5 (4% reflectance)
   let Fc = F_SchlickClearcoat(clearcoatNoV) * data.clearcoat;
   let attenuation = 1.0 - Fc;
   // https://github.com/google/filament/commit/6a8e6d45b5c57280898ad064426bc197978e71c5
@@ -69,17 +83,35 @@ fn evaluateClearcoatIBL(
   *Fr += getPrefilteredReflection(clearcoatR, data.clearcoatRoughness, prefilteredMap, prefilteredMapSampler, numMipLevels) * (ao * Fc);
   *Fd *= attenuation;
 }
+`;
 
-// = sheen DFG
-// https://drive.google.com/file/d/1T0D1VSyR4AllqIJTQAraEIzjlb5h4FKH/view?usp=sharing
+/**
+ * Sheen DFG.
+ *
+ * Rather than using up a precious sampler to store the LUT of our integral, we
+ * instead fit a curve to the data, which is piecewise separated by a sheen
+ * roughness of 0.25.
+ * https://drive.google.com/file/d/1T0D1VSyR4AllqIJTQAraEIzjlb5h4FKH/view?usp=sharing
+ *
+ * @private
+ */
+const IBLSheenBRDF = /* wgsl */ `
 fn IBLSheenBRDF(roughness: f32, linearRoughness: f32, NdotV: f32) -> f32 {
   let a = select(-8.48 * linearRoughness + 14.3 * roughness - 9.95, -339.2 * linearRoughness + 161.4 * roughness - 25.9, roughness < 0.25);
   let b = select(1.97 * linearRoughness - 3.27 * roughness + 0.72, 44.0 * linearRoughness - 23.7 * roughness + 3.26, roughness < 0.25);
   let DG = exp(a * NdotV + b) + select(0.1 * (roughness - 0.25), 0.0, roughness < 0.25);
   return saturateF32(DG * (1.0 / PI));
 }
+`;
 
-// https://github.com/google/filament/blob/21ea99a1d934e37d876f15bed5b025ed181bc08f/shaders/src/light_indirect.fs#L394
+/**
+ * Sheen image based lighting.
+ *
+ * https://github.com/google/filament/blob/21ea99a1d934e37d876f15bed5b025ed181bc08f/shaders/src/light_indirect.fs#L394
+ *
+ * @private
+ */
+const evaluateSheenIBL = /* wgsl */ `
 fn evaluateSheenIBL(
   data: ptr<function, PBRData>,
   ao: f32,
@@ -98,8 +130,19 @@ fn evaluateSheenIBL(
   reflectance *= ao;
   *Fr += reflectance * getPrefilteredReflection(rotation * data.reflectionWorld, data.sheenRoughness, prefilteredMap, prefilteredMapSampler, numMipLevels);
 }
+`;
 
-// https://github.com/KhronosGroup/glTF-Sample-Viewer/blob/6bc1df9c334288fb0d91d2febfddf97ac5dfd045/source/Renderer/shaders/ibl.glsl#L78
+/**
+ * Transmission sample from the captured framebuffer.
+ *
+ * https://github.com/KhronosGroup/glTF-Sample-Viewer/blob/6bc1df9c334288fb0d91d2febfddf97ac5dfd045/source/Renderer/shaders/ibl.glsl#L78
+ *
+ * `uv` flips y: `fragCoord` comes from `ndc * 0.5 + 0.5` (bottom-origin), the
+ * grab texture is top-origin (written by fragment position).
+ *
+ * @private
+ */
+const getTransmissionSample = /* wgsl */ `
 fn getTransmissionSample(
   fragCoord: vec2f,
   roughness: f32,
@@ -109,12 +152,17 @@ fn getTransmissionSample(
   viewportSize: vec2f
 ) -> vec3f {
   let framebufferLod = log2(viewportSize.x) * applyIorToRoughness(roughness, ior);
-  // fragCoord comes from ndc * 0.5 + 0.5 (bottom-origin); the grab texture is
-  // top-origin (written by fragment position), so flip v to sample it.
   let uv = vec2f(fragCoord.x, 1.0 - fragCoord.y);
   return textureBicubic(captureTexture, captureTextureSampler, uv, framebufferLod).xyz;
 }
+`;
 
+/**
+ * Volume refraction of the captured framebuffer, with optional dispersion.
+ *
+ * @private
+ */
+const getIBLVolumeRefraction = /* wgsl */ `
 fn getIBLVolumeRefraction(
   data: ptr<function, PBRData>,
   Fr: vec3f,
@@ -170,11 +218,19 @@ fn getIBLVolumeRefraction(
 
   return (1.0 - specularColor) * attenuatedColor * data.diffuseColor;
 }
+`;
 
-// Refraction through the surface, decoupled from the reflection probe so it runs
-// whether or not a probe is present. The single-scattering specular reflectance
-// (Fdez-Agüera FssEss) is recomputed locally from the DFG rather than taken from
-// the probe's accumulated indirect specular, so the energy split holds either way.
+/**
+ * Refraction through the surface.
+ *
+ * Decoupled from the reflection probe so it runs whether or not a probe is
+ * present. The single-scattering specular reflectance (Fdez-Agüera `FssEss`) is
+ * recomputed locally from the DFG rather than taken from the probe's accumulated
+ * indirect specular, so the energy split holds either way.
+ *
+ * @private
+ */
+const EvaluateTransmission = /* wgsl */ `
 fn EvaluateTransmission(
   data: ptr<function, PBRData>,
   captureTexture: texture_2d<f32>,
@@ -195,11 +251,38 @@ fn EvaluateTransmission(
   data.indirectDiffuse *= (1.0 - data.transmission);
   data.transmitted += Ft;
 }
+`;
 
-// rotation orients world-space directions into the probe's baked (unrotated)
-// reference frame — see systems/reflection-probe.ts's getEnvironmentRotation.
-// Applied only at each environment sample site, so data.normalWorld/
-// reflectionWorld/viewWorld stay true world space for every caller.
+/**
+ * Light probe image based lighting.
+ *
+ * `rotation` orients world-space directions into the probe's baked (unrotated)
+ * reference frame (see pex-renderer's `getEnvironmentRotation`). Applied only at
+ * each environment sample site, so `data.normalWorld`/`reflectionWorld`/
+ * `viewWorld` stay true world space for every caller.
+ *
+ * Multiple-scattering microfacet IBL (Fdez-Agüera 2019): the single- and
+ * multiple-scattering terms are derived from the same DFG (`f_ab`) evaluation, so
+ * rough surfaces recover the energy a single-scatter split-sum would lose.
+ * https://www.jcgt.org/published/0008/01/03/paper.pdf
+ *
+ * `diffuseIrradiance` comes from the bent normal, the average unoccluded
+ * direction, so a surface in a crevice gathers from where light reaches it rather
+ * than from where it happens to point. Equal to the surface normal when nothing
+ * computed one.
+ *
+ * `specularOcclusion` is derived from the diffuse visibility (see
+ * `ambientOcclusion.specular`). A no-op where nothing is occluded.
+ *
+ * `Fr` is single-scattering only: the multiple-scattering energy (`FmsEms`) is
+ * carried by the irradiance term, per the paper's composition
+ * (`FssEss * radiance + (FmsEms + kD) * irradiance`). Adding it to `Fr` too
+ * returns more energy than the surface received: a furnace test on a metal with
+ * f0 = 1 reads 1.55 at roughness 1 instead of 1.0.
+ *
+ * @private
+ */
+const EvaluateLightProbe = /* wgsl */ `
 fn EvaluateLightProbe(
   data: ptr<function, PBRData>,
   ao: f32,
@@ -210,10 +293,6 @@ fn EvaluateLightProbe(
   numMipLevels: f32,
   sh: array<vec4f, 9>
 ) {
-  // Multiple-scattering microfacet IBL (Fdez-Agüera 2019). The single- and
-  // multiple-scattering terms are derived from the same DFG (f_ab) evaluation,
-  // so rough surfaces recover the energy a single-scatter split-sum would lose.
-  // https://www.jcgt.org/published/0008/01/03/paper.pdf
   let f_ab = EnvBRDFApproxAB(data.roughness, data.NdotV);
   // Roughness-dependent Fresnel so smooth grazing angles still reach f90.
   let FrIBL = max(vec3f(1.0 - data.roughness), data.f0) - data.f0;
@@ -226,10 +305,6 @@ fn EvaluateLightProbe(
   let kD = data.diffuseColor * (1.0 - FssEss + FmsEms);
 
   // diffuse layer
-  // Irradiance comes from the bent normal — the average unoccluded direction —
-  // so a surface in a crevice gathers from where light reaches it rather than
-  // from where it happens to point. Equal to the surface normal when nothing
-  // computed one.
   let rotatedNormalWorld = rotation * data.normalWorld;
   let diffuseIrradiance = shIrradiance(sh, rotation * data.bentNormalWorld);
   var Fd = (FmsEms + kD) * diffuseIrradiance * ao;
@@ -244,16 +319,8 @@ fn EvaluateLightProbe(
 
   let prefilteredRadiance = getPrefilteredReflection(rotation * data.reflectionWorld, data.roughness, prefilteredMap, prefilteredMapSampler, numMipLevels);
 
-  // The diffuse visibility term over-occludes a specular lobe narrow enough to
-  // miss the occluder entirely, so the specular one is derived from it rather
-  // than reused as-is. A no-op where nothing is occluded.
   let specularOcclusion = specularAO(data.NdotV, ao, data.linearRoughness);
 
-  // Single-scattering only: the multiple-scattering energy (FmsEms) is carried
-  // by the irradiance term above, per the paper's composition
-  // (FssEss * radiance + (FmsEms + kD) * irradiance). Adding it here too returns
-  // more energy than the surface received — a furnace test on a metal with
-  // f0 = 1 reads 1.55 at roughness 1 instead of 1.0.
   var Fr = FssEss * prefilteredRadiance * specularOcclusion;
 
   // extra ambient occlusion term for the base and subsurface layers
@@ -271,4 +338,27 @@ fn EvaluateLightProbe(
   data.indirectDiffuse += Fd * intensity;
   data.indirectSpecular += Fr * intensity;
 }
+`;
+
+/**
+ * Indirect lighting
+ *
+ * Requires `brdf`, `math.PI`, `math.saturate`, `transmission`,
+ * `ambientOcclusion.multiBounce` and `ambientOcclusion.specular`.
+ * Overrides `USE_CLEARCOAT`, `USE_NORMAL_TEXTURE`, `USE_CLEARCOAT_NORMAL_TEXTURE`,
+ * `USE_SHEEN`, `USE_DISPERSION`, `USE_DIFFUSE_TRANSMISSION` and `USE_VOLUME`.
+ *
+ * @type {string}
+ * @alias module:shaders.indirect
+ */
+export default /* wgsl */ `
+${getPrefilteredReflection}
+${shIrradiance}
+${evaluateClearcoatIBL}
+${IBLSheenBRDF}
+${evaluateSheenIBL}
+${getTransmissionSample}
+${getIBLVolumeRefraction}
+${EvaluateTransmission}
+${EvaluateLightProbe}
 `;

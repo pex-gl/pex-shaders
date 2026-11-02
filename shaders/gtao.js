@@ -25,105 +25,92 @@
  */
 
 /**
- * Constants, parameters and the helpers both passes share. Requires `math.PI`,
- * `math.HALF_PI`, `math.saturate` and `depthRead`.
+ * If the offset is under approximately pixel size, push it out to this distance.
  *
- * @type {string}
- * @alias module:shaders.gtao.common
+ * @private
  */
-const common = /* wgsl */ `
-struct GTAOParams {
-  // View position = (ndcToViewMul * uv + ndcToViewAdd) * clip w. Baked per
-  // camera so no pixel evaluates tan(), and so the vertical term can carry the
-  // sign that turns a V-down screen coordinate back into a Y-up view space.
-  ndcToViewMul: vec2f,
-  ndcToViewAdd: vec2f,
-  // ndcToViewMul / viewportSize: view-space size of one pixel at unit clip w.
-  ndcToViewMulByPixelSize: vec2f,
-  viewportSize: vec2f,
-  viewportPixelSize: vec2f,
-  // Clip w = clipW.x * viewspaceZ + clipW.y: the depth under a perspective
-  // projection, 1 under an orthographic one, where the reference assumes the
-  // former.
-  clipW: vec2f,
-  // World (view space) size of the occlusion sphere.
-  effectRadius: f32,
-  // Lets the tuned radius differ from the ground-truth one, countering biases
-  // that screen-space gathering has no way to avoid.
-  radiusMultiplier: f32,
-  // Fraction of the radius over which a sample's contribution fades out.
-  effectFalloffRange: f32,
-  // 1.0 spreads samples evenly along a slice, higher pulls them towards the
-  // center, where the small crevices are.
-  sampleDistributionPower: f32,
-  // Discards samples behind the center sooner, countering a depth buffer that
-  // holds no thickness information.
-  thinOccluderCompensation: f32,
-  // occlusion = pow(occlusion, finalValuePower).
-  finalValuePower: f32,
-  // How far to take the term towards full occlusion: 0 leaves the surface
-  // unoccluded, 1 applies the estimate as computed. Applied here rather than
-  // where the term is consumed, since it is consumed as a lighting input.
-  mix: f32,
-  // Trades memory bandwidth against temporal stability and thin-object
-  // accuracy: higher reads a coarser depth mip at the same offset.
-  depthMipSamplingOffset: f32,
-  // Center tap weight in the denoiser: higher blurs less.
-  denoiseBlurBeta: f32,
-  brightness: f32,
-  contrast: f32,
-  // frameIndex % 64 under a temporal filter, 0 without one.
-  noiseIndex: u32,
-}
-
-override GTAO_NUM_SLICES: i32 = 3;
-override GTAO_NUM_STEPS_PER_SLICE: i32 = 3;
-override USE_GTAO_BENT_NORMALS: bool = false;
-
-// If the offset is under approximately pixel size, push it out to this distance.
+const GTAO_PIXEL_TOO_CLOSE_THRESHOLD = /* wgsl */ `
 const GTAO_PIXEL_TOO_CLOSE_THRESHOLD: f32 = 1.3;
-// Coarsest level the prefilter produces. One below the reference's, because a
-// storage texture view is a single mip and WebGPU only guarantees four storage
-// texture bindings per stage (maxStorageTexturesPerShaderStage) — so a fifth
-// level would cost every adapter that stops at the guarantee. It reaches far
-// enough: at the default depthMipSamplingOffset, level 3 already covers sample
-// offsets past ~80 pixels.
+`;
+
+/**
+ * Coarsest level the prefilter produces. One below the reference's, because a
+ * storage texture view is a single mip and WebGPU only guarantees four storage
+ * texture bindings per stage (maxStorageTexturesPerShaderStage) — so a fifth
+ * level would cost every adapter that stops at the guarantee. It reaches far
+ * enough: at the default depthMipSamplingOffset, level 3 already covers sample
+ * offsets past ~80 pixels.
+ *
+ * @private
+ */
+const GTAO_DEPTH_MIP_MAX_LEVEL = /* wgsl */ `
 const GTAO_DEPTH_MIP_MAX_LEVEL: f32 = 3.0;
-// Raw visibility overshoots 1 and only averages out to it once denoised, so it
-// is divided by this on the way into UNORM and multiplied back by the last
-// denoise pass — see \`finalApply\`.
+`;
+
+/**
+ * Raw visibility overshoots 1 and only averages out to it once denoised, so it
+ * is divided by this on the way into UNORM and multiplied back by the last
+ * denoise pass — see `finalApply`.
+ *
+ * @private
+ */
+const GTAO_OCCLUSION_TERM_SCALE = /* wgsl */ `
 const GTAO_OCCLUSION_TERM_SCALE: f32 = 1.5;
 
 fn gtaoClipW(viewspaceDepth: f32, params: GTAOParams) -> f32 {
   return params.clipW.x * viewspaceDepth + params.clipW.y;
 }
+`;
 
-// Inputs are screen UV and viewspace depth, output is viewspace position. The
-// pyramid stores a positive distance; -Z forward puts the surface in front of
-// the camera.
+/**
+ * Inputs are screen UV and viewspace depth, output is viewspace position. The
+ * pyramid stores a positive distance; -Z forward puts the surface in front of
+ * the camera.
+ *
+ * @private
+ */
+const gtaoComputeViewspacePosition = /* wgsl */ `
 fn gtaoComputeViewspacePosition(screenPos: vec2f, viewspaceDepth: f32, params: GTAOParams) -> vec3f {
   return vec3f(
     (params.ndcToViewMul * screenPos + params.ndcToViewAdd) * gtaoClipW(viewspaceDepth, params),
     -viewspaceDepth
   );
 }
+`;
 
-// http://h14s.p5r.org/2012/09/0x5f3759df.html, [Drobot2014a] Low Level
-// Optimizations for GCN
+/**
+ * http://h14s.p5r.org/2012/09/0x5f3759df.html, [Drobot2014a] Low Level
+ * Optimizations for GCN
+ *
+ * @private
+ */
+const gtaoFastSqrt = /* wgsl */ `
 fn gtaoFastSqrt(x: f32) -> f32 {
   return bitcast<f32>(0x1fbd1df5 + (bitcast<i32>(x) >> 1u));
 }
+`;
 
-// Input [-1, 1] and output [0, PI], from https://seblagarde.wordpress.com/2014/12/01/inverse-trigonometric-functions-gpu-optimization-for-amd-gcn-architecture/
+/**
+ * Input [-1, 1] and output [0, PI], from https://seblagarde.wordpress.com/2014/12/01/inverse-trigonometric-functions-gpu-optimization-for-amd-gcn-architecture/
+ *
+ * @private
+ */
+const gtaoFastACos = /* wgsl */ `
 fn gtaoFastACos(inX: f32) -> f32 {
   let x = abs(inX);
   var res = -0.156583 * x + HALF_PI;
   res *= gtaoFastSqrt(1.0 - x);
   return select(PI - res, res, inX >= 0.0);
 }
+`;
 
-// Index along a Hilbert curve, which visits every pixel of a 64x64 tile without
-// ever leaving its own neighbourhood.
+/**
+ * Index along a Hilbert curve, which visits every pixel of a 64x64 tile without
+ * ever leaving its own neighbourhood.
+ *
+ * @private
+ */
+const GTAO_HILBERT_WIDTH = /* wgsl */ `
 const GTAO_HILBERT_WIDTH: u32 = 64u;
 
 fn gtaoHilbertIndex(inPosX: u32, inPosY: u32) -> u32 {
@@ -149,13 +136,19 @@ fn gtaoHilbertIndex(inPosX: u32, inPosY: u32) -> u32 {
 
   return index;
 }
+`;
 
-// Hilbert curve driving an R2 sequence (https://www.shadertoy.com/view/3tB3z3):
-// low-discrepancy in screen space, so neighbouring pixels take complementary
-// samples for the denoiser to average — the property a blue noise texture is
-// normally fetched for, at no bandwidth and with no tile size to alias against.
-// Advancing the index per frame walks the same sequence, which is what a
-// temporal filter needs in order to converge rather than flicker.
+/**
+ * Hilbert curve driving an R2 sequence (https://www.shadertoy.com/view/3tB3z3):
+ * low-discrepancy in screen space, so neighbouring pixels take complementary
+ * samples for the denoiser to average — the property a blue noise texture is
+ * normally fetched for, at no bandwidth and with no tile size to alias against.
+ * Advancing the index per frame walks the same sequence, which is what a
+ * temporal filter needs in order to converge rather than flicker.
+ *
+ * @private
+ */
+const gtaoSpatioTemporalNoise = /* wgsl */ `
 fn gtaoSpatioTemporalNoise(pixCoord: vec2u, temporalIndex: u32) -> vec2f {
   var index = gtaoHilbertIndex(pixCoord.x % GTAO_HILBERT_WIDTH, pixCoord.y % GTAO_HILBERT_WIDTH);
   // 288 is the reference's empirical pick for a 64-wide curve.
@@ -167,47 +160,101 @@ fn gtaoSpatioTemporalNoise(pixCoord: vec2u, temporalIndex: u32) -> vec2f {
 `;
 
 /**
- * The estimator: a horizon search over `GTAO_NUM_SLICES` slices of
- * `GTAO_NUM_STEPS_PER_SLICE` steps, producing visibility, a bent normal under
- * `USE_GTAO_BENT_NORMALS`, and the edge weights the denoiser needs. Requires
- * `common`, `depthPyramid` and `colorCorrection`.
+ * Constants, parameters and the helpers both passes share.
+ *
+ * `GTAOParams`:
+ *
+ * - `ndcToViewMul`, `ndcToViewAdd`: view position =
+ *   `(ndcToViewMul * uv + ndcToViewAdd) * clip w`. Baked per camera so no pixel evaluates tan(), and so the vertical term
+ *   can carry the sign that turns a V-down screen coordinate back into a Y-up
+ *   view space.
+ * - `ndcToViewMulByPixelSize`: ndcToViewMul / viewportSize: view-space size of
+ *   one pixel at unit clip w.
+ * - `clipW`: clip w = clipW.x * viewspaceZ + clipW.y: the depth under a
+ *   perspective projection, 1 under an orthographic one, where the reference
+ *   assumes the former.
+ * - `effectRadius`: world (view space) size of the occlusion sphere.
+ * - `radiusMultiplier`: lets the tuned radius differ from the ground-truth one,
+ *   countering biases that screen-space gathering has no way to avoid.
+ * - `effectFalloffRange`: fraction of the radius over which a sample's
+ *   contribution fades out.
+ * - `sampleDistributionPower`: 1.0 spreads samples evenly along a slice, higher
+ *   pulls them towards the center, where the small crevices are.
+ * - `thinOccluderCompensation`: discards samples behind the center sooner,
+ *   countering a depth buffer that holds no thickness information.
+ * - `finalValuePower`: occlusion = pow(occlusion, finalValuePower).
+ * - `mix`: how far to take the term towards full occlusion: 0 leaves the
+ *   surface unoccluded, 1 applies the estimate as computed. Applied here rather
+ *   than where the term is consumed, since it is consumed as a lighting input.
+ * - `depthMipSamplingOffset`: trades memory bandwidth against temporal
+ *   stability and thin-object accuracy: higher reads a coarser depth mip at the
+ *   same offset.
+ * - `denoiseBlurBeta`: center tap weight in the denoiser: higher blurs less.
+ * - `noiseIndex`: frameIndex % 64 under a temporal filter, 0 without one.
+ *
+ * Requires `math.PI`, `math.HALF_PI`, `math.saturate` and `depthRead`.
  *
  * @type {string}
- * @alias module:shaders.gtao.main
+ * @alias module:shaders.gtao.common
  */
-const main = /* wgsl */ `
-struct GTAOTerm {
-  // Raw, before the UNORM scale: overshoots 1 until denoised.
-  visibility: f32,
-  // Average unoccluded direction, in view space. Equal to the surface normal
-  // unless USE_GTAO_BENT_NORMALS is on.
-  bentNormal: vec3f,
-  // Per-direction weights for the denoiser, 0 across a depth discontinuity.
-  edgesLRTB: vec4f,
+const common = /* wgsl */ `
+struct GTAOParams {
+  ndcToViewMul: vec2f,
+  ndcToViewAdd: vec2f,
+  ndcToViewMulByPixelSize: vec2f,
+  viewportSize: vec2f,
+  viewportPixelSize: vec2f,
+  clipW: vec2f,
+  effectRadius: f32,
+  radiusMultiplier: f32,
+  effectFalloffRange: f32,
+  sampleDistributionPower: f32,
+  thinOccluderCompensation: f32,
+  finalValuePower: f32,
+  mix: f32,
+  depthMipSamplingOffset: f32,
+  denoiseBlurBeta: f32,
+  brightness: f32,
+  contrast: f32,
+  noiseIndex: u32,
 }
 
-fn gtaoCalculateEdges(centerZ: f32, leftZ: f32, rightZ: f32, topZ: f32, bottomZ: f32) -> vec4f {
-  var edgesLRTB = vec4f(leftZ, rightZ, topZ, bottomZ) - centerZ;
+override GTAO_NUM_SLICES: i32 = 3;
 
-  // A surface seen at a grazing angle has a large depth gradient and no edge;
-  // comparing against the slope-adjusted difference tells the two apart.
-  let slopeLR = (edgesLRTB.y - edgesLRTB.x) * 0.5;
-  let slopeTB = (edgesLRTB.w - edgesLRTB.z) * 0.5;
-  let edgesLRTBSlopeAdjusted = edgesLRTB + vec4f(slopeLR, -slopeLR, slopeTB, -slopeTB);
-  edgesLRTB = min(abs(edgesLRTB), abs(edgesLRTBSlopeAdjusted));
+override GTAO_NUM_STEPS_PER_SLICE: i32 = 3;
 
-  return saturateVec4(1.25 - edgesLRTB / (centerZ * 0.011));
-}
+override USE_GTAO_BENT_NORMALS: bool = false;
 
-// Visibility in .x, bent normal in .yzw. Only the first channel exists unless
-// USE_GTAO_BENT_NORMALS is on, in which case the target has four.
+${GTAO_PIXEL_TOO_CLOSE_THRESHOLD}
+${GTAO_DEPTH_MIP_MAX_LEVEL}
+${GTAO_OCCLUSION_TERM_SCALE}
+${gtaoComputeViewspacePosition}
+${gtaoFastSqrt}
+${gtaoFastACos}
+${GTAO_HILBERT_WIDTH}
+${gtaoSpatioTemporalNoise}
+`;
+
+/**
+ * Visibility in .x, bent normal in .yzw. Only the first channel exists unless
+ * USE_GTAO_BENT_NORMALS is on, in which case the target has four.
+ *
+ * @private
+ */
+const gtaoEncodeVisibilityBentNormal = /* wgsl */ `
 fn gtaoEncodeVisibilityBentNormal(term: GTAOTerm, finalApply: bool) -> vec4f {
   let scale = select(1.0 / GTAO_OCCLUSION_TERM_SCALE, 1.0, finalApply);
   return vec4f(saturateF32(term.visibility * scale), term.bentNormal * 0.5 + 0.5);
 }
+`;
 
-// "Efficiently building a matrix to rotate one vector to another"
-// http://cs.brown.edu/research/pubs/pdfs/1999/Moller-1999-EBA.pdf
+/**
+ * "Efficiently building a matrix to rotate one vector to another"
+ * http://cs.brown.edu/research/pubs/pdfs/1999/Moller-1999-EBA.pdf
+ *
+ * @private
+ */
+const gtaoRotFromToMatrix = /* wgsl */ `
 fn gtaoRotFromToMatrix(fromVec: vec3f, toVec: vec3f) -> mat3x3f {
   let e = dot(fromVec, toVec);
   // Only the near-identity case is short-circuited. The antiparallel one has no
@@ -234,8 +281,14 @@ fn gtaoRotFromToMatrix(fromVec: vec3f, toVec: vec3f) -> mat3x3f {
     vec3f(hvxz + v.y, hvyz - v.x, e + hvz * v.z)
   );
 }
+`;
 
-// See "Algorithm 1" in the paper.
+/**
+ * See "Algorithm 1" in the paper.
+ *
+ * @private
+ */
+const gtaoMainPass = /* wgsl */ `
 fn gtaoMainPass(
   pixCoord: vec2i,
   depthTex: texture_2d<u32>,
@@ -443,17 +496,59 @@ fn gtaoMainPass(
 `;
 
 /**
+ * The estimator: a horizon search over `GTAO_NUM_SLICES` slices of
+ * `GTAO_NUM_STEPS_PER_SLICE` steps, producing visibility, a bent normal under
+ * `USE_GTAO_BENT_NORMALS`, and the edge weights the denoiser needs. Requires
+ * `common`, `depthPyramid` and `colorCorrection`.
+ *
+ * @type {string}
+ * @alias module:shaders.gtao.main
+ */
+const main = /* wgsl */ `
+struct GTAOTerm {
+  // Raw, before the UNORM scale: overshoots 1 until denoised.
+  visibility: f32,
+  // Average unoccluded direction, in view space. Equal to the surface normal
+  // unless USE_GTAO_BENT_NORMALS is on.
+  bentNormal: vec3f,
+  // Per-direction weights for the denoiser, 0 across a depth discontinuity.
+  edgesLRTB: vec4f,
+}
+
+fn gtaoCalculateEdges(centerZ: f32, leftZ: f32, rightZ: f32, topZ: f32, bottomZ: f32) -> vec4f {
+  var edgesLRTB = vec4f(leftZ, rightZ, topZ, bottomZ) - centerZ;
+
+  // A surface seen at a grazing angle has a large depth gradient and no edge;
+  // comparing against the slope-adjusted difference tells the two apart.
+  let slopeLR = (edgesLRTB.y - edgesLRTB.x) * 0.5;
+  let slopeTB = (edgesLRTB.w - edgesLRTB.z) * 0.5;
+  let edgesLRTBSlopeAdjusted = edgesLRTB + vec4f(slopeLR, -slopeLR, slopeTB, -slopeTB);
+  edgesLRTB = min(abs(edgesLRTB), abs(edgesLRTBSlopeAdjusted));
+
+  return saturateVec4(1.25 - edgesLRTB / (centerZ * 0.011));
+}
+
+${gtaoEncodeVisibilityBentNormal}
+${gtaoRotFromToMatrix}
+${gtaoMainPass}
+`;
+
+/**
  * Edge-aware denoiser. Averages a 3x3 neighbourhood weighted by the estimator's
  * edges, so occlusion never crosses a depth discontinuity. `finalApply`
  * restores the UNORM scale and renormalises the bent normal, and belongs on the
- * last pass only. Requires `common` and `main`.
+ * last pass only.
+ *
+ * `GTAO_LEAK_THRESHOLD` and `GTAO_LEAK_STRENGTH` let a little occlusion leak
+ * between neighbours where three or four sides are edges, which reduces both
+ * spatial and temporal aliasing.
+ *
+ * Requires `common` and `main`.
  *
  * @type {string}
  * @alias module:shaders.gtao.denoise
  */
 const denoise = /* wgsl */ `
-// Lets a little occlusion leak between neighbours where three or four sides are
-// edges, which reduces both spatial and temporal aliasing.
 const GTAO_LEAK_THRESHOLD: f32 = 2.5;
 const GTAO_LEAK_STRENGTH: f32 = 0.5;
 const GTAO_DIAGONAL_WEIGHT: f32 = 0.425;

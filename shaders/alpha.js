@@ -1,4 +1,6 @@
 /**
+ * Alpha test
+ *
  * @type {string}
  * @alias module:shaders.alpha
  */

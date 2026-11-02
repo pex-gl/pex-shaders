@@ -1,82 +1,37 @@
 /**
- * TAA (Temporal Antialiasing)
+ * Blending in a tonemapped space is what stops a single bright sample from
+ * dominating: in linear HDR one firefly outweighs the whole neighbourhood, and
+ * the clipping box it widens never closes again. Luma-weighted so the compression
+ * preserves hue.
  *
- * Accumulates a jittered sequence of frames into one converged image,
- * reprojecting the previous result through this frame's depth so a moving
- * camera keeps what it already resolved.
- *
- * Synthesised from the techniques that make it hold up rather than from one
- * reference: Karis' tonemapped blend space, reconstruction-filtered current
- * sample, rounded min/max neighbourhood and history clipping ("High Quality
- * Temporal Supersampling", SIGGRAPH 2014), Salvi's variance clipping ("An
- * Excursion in Temporal Supersampling", GDC 2016) widening it where the
- * neighbourhood understates the real range, and bicubic history resampling.
- *
- * The two halves of the blend have to describe the same thing for the sequence
- * to converge: the history is an estimate at the pixel centre, so the current
- * frame is reconstructed onto the pixel centre before it is mixed in rather
- * than being taken as the one jittered sample stored there.
- *
- * Requires `luminance` and `depthRead`.
- *
- * Updates: Damien Seguin (2026-08)
- *
- * @type {string}
- * @alias module:shaders.taa
+ * @private
  */
-export default /* wgsl */ `
-struct TAAParams {
-  // Both unjittered. The jitter says where geometry was rasterized this frame,
-  // not where a world point maps, and reprojecting with it would read the
-  // history at the offset instead of at the surface.
-  inverseViewProjectionMatrix: mat4x4f,
-  previousViewProjectionMatrix: mat4x4f,
-  // View depth for the disocclusion test, whatever the projection.
-  inverseProjectionMatrix: mat4x4f,
-  previousViewMatrix: mat4x4f,
-  texelSize: vec2f,
-  // Weight given to the current frame, before anything raises it per pixel.
-  // The reciprocal is roughly how many frames the estimate averages over, so
-  // 0.1 converges over ~10.
-  blendFactor: f32,
-  // Half-width of the clipping box, in standard deviations of the neighbourhood.
-  // Below ~1 the history is clipped so hard it stops accumulating; above ~1.5
-  // ghosting starts to survive.
-  varianceGamma: f32,
-  // 0 when there is no history worth blending: the first frame for a camera,
-  // and the first after a resize reallocated the history texture.
-  historyValid: f32,
-  // How far the depth recorded at a reprojected position may differ from the
-  // one this surface would have had there, as a fraction of that depth, before
-  // the two are taken to be different surfaces. 0 disables the test.
-  disocclusionTolerance: f32,
-  // Added to every read of what the scene pass wrote — depth, motion vectors.
-  // Those are on the jittered raster grid, where a pixel holds the surface half
-  // a pixel away and a different one each frame; the history and this pass's
-  // output are on pixel centres. Without it the depth this frame recorded and
-  // the depth last frame recorded describe different surfaces, and the
-  // disocclusion test reads that as a disocclusion — every frame, wherever
-  // depth changes fast, which is exactly where the history is worth keeping.
-  depthOffset: vec2f,
-}
-
-// Blending in a tonemapped space is what stops a single bright sample from
-// dominating: in linear HDR one firefly outweighs the whole neighbourhood, and
-// the clipping box it widens never closes again. Luma-weighted so the compression
-// preserves hue.
+const taaTonemap = /* wgsl */ `
 fn taaTonemap(color: vec3f) -> vec3f {
   return color / (1.0 + luminance(color));
 }
+`;
 
-// Exact inverse of taaTonemap: for c' = c / (1 + L), luminance(c') is L / (1 + L),
-// so 1 - luminance(c') is 1 / (1 + L).
+/**
+ * Exact inverse of taaTonemap: for c' = c / (1 + L), luminance(c') is L / (1 + L),
+ * so 1 - luminance(c') is 1 / (1 + L).
+ *
+ * @private
+ */
+const taaTonemapInverse = /* wgsl */ `
 fn taaTonemapInverse(color: vec3f) -> vec3f {
   return color / max(1.0 - luminance(color), 1e-4);
 }
+`;
 
-// The neighbourhood statistics are gathered in YCoCg rather than RGB so the
-// clipping box separates luma from chroma. A box in RGB is a cube spanning all
-// three channels at once, which is far looser than the image actually is.
+/**
+ * The neighbourhood statistics are gathered in YCoCg rather than RGB so the
+ * clipping box separates luma from chroma. A box in RGB is a cube spanning all
+ * three channels at once, which is far looser than the image actually is.
+ *
+ * @private
+ */
+const taaRGBToYCoCg = /* wgsl */ `
 fn taaRGBToYCoCg(color: vec3f) -> vec3f {
   return vec3f(
     0.25 * color.r + 0.5 * color.g + 0.25 * color.b,
@@ -92,10 +47,16 @@ fn taaYCoCgToRGB(color: vec3f) -> vec3f {
     color.x - color.y - color.z
   );
 }
+`;
 
-// Clip rather than clamp: moving the history along the ray towards the
-// neighbourhood centre keeps its hue, where clamping each channel independently
-// lands on a corner of the box and shifts it.
+/**
+ * Clip rather than clamp: moving the history along the ray towards the
+ * neighbourhood centre keeps its hue, where clamping each channel independently
+ * lands on a corner of the box and shifts it.
+ *
+ * @private
+ */
+const taaClipToAABB = /* wgsl */ `
 fn taaClipToAABB(history: vec3f, minimum: vec3f, maximum: vec3f) -> vec3f {
   let center = 0.5 * (maximum + minimum);
   let extents = 0.5 * (maximum - minimum) + 1e-5;
@@ -106,10 +67,16 @@ fn taaClipToAABB(history: vec3f, minimum: vec3f, maximum: vec3f) -> vec3f {
   if (scale <= 1.0) { return history; }
   return center + offset / scale;
 }
+`;
 
-// Bicubic (Catmull-Rom) history resampling, nine bilinear fetches standing in
-// for sixteen taps. Bilinear would low-pass the history once per frame and that
-// compounds — it is the usual reason temporal antialiasing reads as blur.
+/**
+ * Bicubic (Catmull-Rom) history resampling, nine bilinear fetches standing in
+ * for sixteen taps. Bilinear would low-pass the history once per frame and that
+ * compounds — it is the usual reason temporal antialiasing reads as blur.
+ *
+ * @private
+ */
+const taaSampleHistory = /* wgsl */ `
 fn taaSampleHistory(
   historyTexture: texture_2d<f32>,
   historySampler: sampler,
@@ -154,10 +121,16 @@ fn taaSampleHistory(
   // the tonemap inverse turns that into a hole.
   return max(vec3f(0.0), result);
 }
+`;
 
-// Offset of the nearest-depth neighbour, and its depth. At a silhouette the
-// pixel centre can sit on background while the edge that moved belongs to the
-// foreground; following the background drags a halo behind the object.
+/**
+ * Offset of the nearest-depth neighbour, and its depth. At a silhouette the
+ * pixel centre can sit on background while the edge that moved belongs to the
+ * foreground; following the background drags a halo behind the object.
+ *
+ * @private
+ */
+const taaClosestDepthOffset = /* wgsl */ `
 fn taaClosestDepthOffset(
   depthTexture: texture_depth_2d,
   depthSampler: sampler,
@@ -182,10 +155,16 @@ fn taaClosestDepthOffset(
 
   return vec3f(closestOffset, closestDepth);
 }
+`;
 
-// Where this pixel's surface sat last frame, in UV, plus a validity flag in z.
-// Camera motion only — an object's own contribution comes from the velocity
-// buffer and is added on top.
+/**
+ * Where this pixel's surface sat last frame, in UV, plus a validity flag in z.
+ * Camera motion only — an object's own contribution comes from the velocity
+ * buffer and is added on top.
+ *
+ * @private
+ */
+const taaReprojectUV = /* wgsl */ `
 fn taaReprojectUV(uv: vec2f, depth: f32, params: TAAParams) -> vec3f {
   // WebGPU's V points down where clip space Y points up.
   let ndc = vec3f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth);
@@ -201,9 +180,15 @@ fn taaReprojectUV(uv: vec2f, depth: f32, params: TAAParams) -> vec3f {
   let previousNDC = previousClip.xy / previousClip.w;
   return vec3f(previousNDC.x * 0.5 + 0.5, 0.5 - previousNDC.y * 0.5, 1.0);
 }
+`;
 
-// Where this surface was last frame, from the motion vector written for it.
-// Sampled at the nearest-depth neighbour, for the reason above.
+/**
+ * Where this surface was last frame, from the motion vector written for it.
+ * Sampled at the nearest-depth neighbour, for the reason above.
+ *
+ * @private
+ */
+const taaVelocityUV = /* wgsl */ `
 fn taaVelocityUV(
   velocityTexture: texture_2d<f32>,
   velocitySampler: sampler,
@@ -212,22 +197,40 @@ fn taaVelocityUV(
 ) -> vec2f {
   return uv + textureSampleLevel(velocityTexture, velocitySampler, uv + closestOffset, 0.0).xy;
 }
+`;
 
-// Reprojection is the caller's to compute — from motion vectors where they
-// exist, and from depth where they do not — so this owns only what both share.
-// The depth history is half float. A depth past its range, an infinite far
-// plane's background included, would be recorded as +inf and never match, so
-// both sides of the comparison are clamped to its largest value.
+/**
+ * Reprojection is the caller's to compute — from motion vectors where they
+ * exist, and from depth where they do not — so this owns only what both share.
+ * The depth history is half float. A depth past its range, an infinite far
+ * plane's background included, would be recorded as +inf and never match, so
+ * both sides of the comparison are clamped to its largest value.
+ *
+ * @private
+ */
+const TAA_DEPTH_HISTORY_MAX = /* wgsl */ `
 const TAA_DEPTH_HISTORY_MAX: f32 = 65504.0;
+`;
 
-// What the depth history records, in this frame's view.
+/**
+ * What the depth history records, in this frame's view.
+ *
+ * @private
+ */
+const taaViewDepth = /* wgsl */ `
 fn taaViewDepth(depth: f32, params: TAAParams) -> f32 {
   return min(linearizeDepth(depth, params.inverseProjectionMatrix), TAA_DEPTH_HISTORY_MAX);
 }
+`;
 
-// This surface's depth along the previous view axis, comparable with what
-// taaViewDepth recorded last frame. View space rather than the previous clip w,
-// which is the view depth under a perspective projection only.
+/**
+ * This surface's depth along the previous view axis, comparable with what
+ * taaViewDepth recorded last frame. View space rather than the previous clip w,
+ * which is the view depth under a perspective projection only.
+ *
+ * @private
+ */
+const taaPreviousViewDepth = /* wgsl */ `
 fn taaPreviousViewDepth(uv: vec2f, depth: f32, params: TAAParams) -> f32 {
   let ndc = vec3f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth);
   let world = params.inverseViewProjectionMatrix * vec4f(ndc, 1.0);
@@ -236,9 +239,10 @@ fn taaPreviousViewDepth(uv: vec2f, depth: f32, params: TAAParams) -> f32 {
   // Not divided by the zero w of an infinite far plane's background.
   return -view.z / max(view.w, -view.z / TAA_DEPTH_HISTORY_MAX);
 }
+`;
 
 /**
- * Whether the history at \`previousUV\` describes a different surface — one that
+ * Whether the history at `previousUV` describes a different surface — one that
  * was in front of, or behind, the one being shaded now.
  *
  * This is what neighbourhood clipping cannot do. Clipping asks whether the
@@ -252,7 +256,10 @@ fn taaPreviousViewDepth(uv: vec2f, depth: f32, params: TAAParams) -> f32 {
  * fast across a pixel, so a reprojection landing a fraction of a pixel off
  * reads as a large depth difference. Without that term a floor would stop
  * accumulating wherever it recedes.
+ *
+ * @private
  */
+const taaDisoccluded = /* wgsl */ `
 fn taaDisoccluded(
   previousDepthTexture: texture_2d<f32>,
   previousDepthSampler: sampler,
@@ -291,29 +298,35 @@ fn taaDisoccluded(
 
   return closest > tolerance;
 }
+`;
 
-// Paints what the resolve decided rather than what it produced, so a frame that
-// will not accumulate says why instead of only looking wrong:
-//
-// - red      no history to blend at all (uniform, so the whole frame goes red)
-// - orange   reprojection rejected: the surface was behind the previous camera
-// - yellow   disoccluded: no depth recorded near where this surface reprojects
-// - magenta  the history for this pixel was off-screen last frame
-// - blue     blended. Green rises as the neighbourhood clip had to pull the
-//            history in — fully green means it was clamped to the box edge,
-//            which is a history the current frame is overruling. Blue itself
-//            rises with the blend factor actually used, so a pixel the
-//            responsive mask has forced to the current frame reads bright
-//            rather than looking like any other blended pixel.
-//
-// Both channels answer the same question the rejection colours do — how much of
-// this pixel is the frame in hand rather than the accumulation — so a pixel
-// that will not settle is never blue-and-dark.
-//
-// Only meaningful from a pass that writes somewhere other than the history:
-// painting these into the accumulator makes the next frame measure the history
-// against an image it no longer resembles, and the clip channel then reads
-// "clamped" everywhere regardless.
+/**
+ * Paints what the resolve decided rather than what it produced, so a frame that
+ * will not accumulate says why instead of only looking wrong:
+ *
+ * - red      no history to blend at all (uniform, so the whole frame goes red)
+ * - orange   reprojection rejected: the surface was behind the previous camera
+ * - yellow   disoccluded: no depth recorded near where this surface reprojects
+ * - magenta  the history for this pixel was off-screen last frame
+ * - blue     blended. Green rises as the neighbourhood clip had to pull the
+ *            history in — fully green means it was clamped to the box edge,
+ *            which is a history the current frame is overruling. Blue itself
+ *            rises with the blend factor actually used, so a pixel the
+ *            responsive mask has forced to the current frame reads bright
+ *            rather than looking like any other blended pixel.
+ *
+ * Both channels answer the same question the rejection colours do — how much of
+ * this pixel is the frame in hand rather than the accumulation — so a pixel
+ * that will not settle is never blue-and-dark.
+ *
+ * Only meaningful from a pass that writes somewhere other than the history:
+ * painting these into the accumulator makes the next frame measure the history
+ * against an image it no longer resembles, and the clip channel then reads
+ * "clamped" everywhere regardless.
+ *
+ * @private
+ */
+const USE_TAA_DEBUG = /* wgsl */ `
 override USE_TAA_DEBUG: bool = false;
 
 fn taaDebug(rejected: f32, clipped: f32, blendFactor: f32) -> vec4f {
@@ -323,6 +336,90 @@ fn taaDebug(rejected: f32, clipped: f32, blendFactor: f32) -> vec4f {
   if (rejected == 4.0) { return vec4f(1.0, 0.0, 1.0, 1.0); }
   return vec4f(0.0, clipped, 0.25 + 0.75 * blendFactor, 1.0);
 }
+`;
+
+/**
+ * TAA (Temporal Antialiasing)
+ *
+ * Accumulates a jittered sequence of frames into one converged image,
+ * reprojecting the previous result through this frame's depth so a moving
+ * camera keeps what it already resolved.
+ *
+ * Synthesised from the techniques that make it hold up rather than from one
+ * reference: Karis' tonemapped blend space, reconstruction-filtered current
+ * sample, rounded min/max neighbourhood and history clipping ("High Quality
+ * Temporal Supersampling", SIGGRAPH 2014), Salvi's variance clipping ("An
+ * Excursion in Temporal Supersampling", GDC 2016) widening it where the
+ * neighbourhood understates the real range, and bicubic history resampling.
+ *
+ * The two halves of the blend have to describe the same thing for the sequence
+ * to converge: the history is an estimate at the pixel centre, so the current
+ * frame is reconstructed onto the pixel centre before it is mixed in rather
+ * than being taken as the one jittered sample stored there.
+ *
+ * `TAAParams`:
+ *
+ * - `inverseViewProjectionMatrix`, `previousViewProjectionMatrix`: both
+ *   unjittered. The jitter says where geometry was rasterized this frame, not
+ *   where a world point maps, and reprojecting with it would read the history
+ *   at the offset instead of at the surface.
+ * - `inverseProjectionMatrix`: view depth for the disocclusion test, whatever
+ *   the projection.
+ * - `blendFactor`: weight given to the current frame, before anything raises it
+ *   per pixel. The reciprocal is roughly how many frames the estimate averages
+ *   over, so 0.1 converges over ~10.
+ * - `varianceGamma`: half-width of the clipping box, in standard deviations of
+ *   the neighbourhood. Below ~1 the history is clipped so hard it stops
+ *   accumulating; above ~1.5 ghosting starts to survive.
+ * - `historyValid`: 0 when there is no history worth blending: the first frame
+ *   for a camera, and the first after a resize reallocated the history texture.
+ * - `disocclusionTolerance`: how far the depth recorded at a reprojected
+ *   position may differ from the one this surface would have had there, as a
+ *   fraction of that depth, before the two are taken to be different surfaces.
+ *   0 disables the test.
+ * - `depthOffset`: added to every read of what the scene pass wrote — depth,
+ *   motion vectors. Those are on the jittered raster grid, where a pixel holds
+ *   the surface half a pixel away and a different one each frame; the history
+ *   and this pass's output are on pixel centres. Without it the depth this
+ *   frame recorded and the depth last frame recorded describe different
+ *   surfaces, and the disocclusion test reads that as a disocclusion — every
+ *   frame, wherever depth changes fast, which is exactly where the history is
+ *   worth keeping.
+ *
+ * Updates: Damien Seguin (2026-08)
+ *
+ * Requires `luminance` and `depthRead`.
+ *
+ * @type {string}
+ * @alias module:shaders.taa
+ */
+export default /* wgsl */ `
+struct TAAParams {
+  inverseViewProjectionMatrix: mat4x4f,
+  previousViewProjectionMatrix: mat4x4f,
+  inverseProjectionMatrix: mat4x4f,
+  previousViewMatrix: mat4x4f,
+  texelSize: vec2f,
+  blendFactor: f32,
+  varianceGamma: f32,
+  historyValid: f32,
+  disocclusionTolerance: f32,
+  depthOffset: vec2f,
+}
+
+${taaTonemap}
+${taaTonemapInverse}
+${taaRGBToYCoCg}
+${taaClipToAABB}
+${taaSampleHistory}
+${taaClosestDepthOffset}
+${taaReprojectUV}
+${taaVelocityUV}
+${TAA_DEPTH_HISTORY_MAX}
+${taaViewDepth}
+${taaPreviousViewDepth}
+${taaDisoccluded}
+${USE_TAA_DEBUG}
 
 fn taaResolve(
   uv: vec2f,

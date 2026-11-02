@@ -1,21 +1,24 @@
 /**
- * Ambient Occlusion
+ * Ambient occlusion
  *
- * Split into parts because its two consumers share only the multi-bounce model:
- * the material shader needs the texture read (and with it PBRData),
- * post-processing needs the screen-space mix.
+ * Split into parts so a shader includes only what it uses: the multi-bounce
+ * model, specular occlusion, and the material's occlusion texture read (which
+ * needs `PBRData`).
  *
  * @namespace module:shaders.ambientOcclusion
  */
 
 /**
+ * Multi-bounce ambient occlusion
+ *
+ * Returns a color ambient occlusion based on a pre-computed visibility term.
+ * The albedo term is meant to be the diffuse color or f0 for the diffuse and
+ * specular terms respectively.
+ *
  * GtaoMultiBounce: Jimenez et al. 2016, "Practical Realtime Strategies for
  * Accurate Indirect Occlusion"
  * https://github.com/google/filament/blob/e1dfea0f121f3ee0e552fc010f0dde5ed9c7e783/shaders/src/ambient_occlusion.fs
  * https://google.github.io/filament/Materials.md.html#materialdefinitions/materialblock/lighting:multibounceambientocclusion
- * Returns a color ambient occlusion based on a pre-computed visibility term.
- * The albedo term is meant to be the diffuse color or f0 for the diffuse and
- * specular terms respectively.
  *
  * @type {string}
  * @alias module:shaders.ambientOcclusion.multiBounce
@@ -35,8 +38,10 @@ fn multiBounceAO(visibility: f32, albedo: vec3f, color: ptr<function, vec3f>) {
 `;
 
 /**
- * Specular occlusion derived from the diffuse visibility term, after Lagarde
- * and de Rousiers 2014, "Moving Frostbite to PBR".
+ * Specular occlusion
+ *
+ * Derived from the diffuse visibility term, after Lagarde and de Rousiers 2014,
+ * "Moving Frostbite to PBR".
  *
  * Reusing the diffuse visibility for the specular lobe over-occludes a smooth
  * surface, whose lobe is narrow enough to miss the occluder entirely.
@@ -51,7 +56,7 @@ fn multiBounceAO(visibility: f32, albedo: vec3f, color: ptr<function, vec3f>) {
  * of that step and reads as binary speckle on grazing surfaces. This one is
  * monotone and branchless, and needs no bent normal.
  *
- * Requires `multiBounce` for the coloured variant.
+ * Requires `math.saturate`, and `multiBounce` for `multiBounceSpecularAO`.
  *
  * @type {string}
  * @alias module:shaders.ambientOcclusion.specular
@@ -69,7 +74,12 @@ fn multiBounceSpecularAO(visibility: f32, f0: vec3f, color: ptr<function, vec3f>
 `;
 
 /**
- * The material's occlusion texture read.
+ * Occlusion texture
+ *
+ * The material's occlusion texture read. `tex` is expected linear, with the
+ * occlusion in R.
+ *
+ * Requires `textureCoordinates`.
  *
  * @type {string}
  * @alias module:shaders.ambientOcclusion.texture

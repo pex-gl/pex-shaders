@@ -1,11 +1,16 @@
-// uMetallicTexture: assumes linear, TODO: check glTF
-// uRoughnessTexture: assumes linear, TODO: check glTF
-//
-// MIN_ROUGHNESS:
-// Source: Google/Filament/Overview/4.8.3.3 Roughness remapping and clamping, 07/2019
-// Minimum roughness to avoid division by zerio when 1/a^2 and to limit specular aliasing
-// This could be 0.045 when using single precision float fp32
 /**
+ * Metallic roughness
+ *
+ * `tex` is expected linear: metallic in B and roughness in G for the combined
+ * texture, R for the separate ones.
+ *
+ * `MIN_ROUGHNESS` avoids a division by zero in 1/a² and limits specular
+ * aliasing. It could be 0.045 with single precision (fp32).
+ * Source: Google/Filament/Overview/4.8.3.3 Roughness remapping and clamping,
+ * 07/2019
+ *
+ * Requires `textureCoordinates`.
+ *
  * @type {string}
  * @alias module:shaders.metallicRoughness
  */
@@ -44,7 +49,6 @@ fn getRoughnessTextured(
   data.roughness = roughness * textureSample(tex, texSampler, texCoord).x + 0.01;
 }
 
-// TODO: sampling the same texture twice
 fn getMetallicRoughnessTextured(
   data: ptr<function, PBRData>,
   metallic: f32,

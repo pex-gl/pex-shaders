@@ -1,10 +1,16 @@
 /**
- * Film Grain
+ * Film grain
  *
  * Reference Implementations:
  *
  * - https://devlog-martinsh.blogspot.com/2013/05/image-imperfections-and-film-grain-post.html
  * - https://www.shadertoy.com/view/4sSXDW
+ *
+ * `FILM_GRAIN_QUALITY`: 0 = Random, 1 = Large Film Grain Lottes, 2 = Upitis with
+ * periodic simplex noise.
+ *
+ * Requires `math.random`, `math.saturate`, `noise.common` and `noise.perlin`.
+ * Overrides `FILM_GRAIN_QUALITY`.
  *
  * @type {string}
  * @alias module:shaders.filmGrain
@@ -12,10 +18,6 @@
 export default /* wgsl */ `
 const FILM_GRAIN_TIME_OFFSET = vec3f(0.07, 0.11, 0.13);
 const FILM_GRAIN_CHANNEL_OFFSET = vec2f(1.1, 1.2);
-
-// FILM_GRAIN_QUALITY is expected to be declared as \`override\` i32 by the
-// composing pipeline shader (0 = Random, 1 = Large Film Grain Lottes,
-// 2 = Upitis with periodic simplex noise).
 
 // Random
 fn filmGrainRandom(uv: vec2f, time: f32) -> f32 {

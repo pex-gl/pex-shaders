@@ -1,5 +1,7 @@
 /**
- * Color Correction
+ * Color correction
+ *
+ * Brightness, contrast, saturation and hue adjustments.
  *
  * https://github.com/CesiumGS/cesium/blob/master/Source/Shaders/Builtin/Functions
  *

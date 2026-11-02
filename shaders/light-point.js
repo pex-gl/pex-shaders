@@ -1,4 +1,12 @@
 /**
+ * Point light
+ *
+ * `compare` is the receiver's distance to the light normalized by `far`, as
+ * the shadow cube map stores normalized radial distance.
+ * `depthBiasNormalized` is relative to `far` too, so it scales with the scene.
+ *
+ * Requires `direct`.
+ *
  * @type {string}
  * @alias module:shaders.lightPoint
  */
@@ -12,9 +20,6 @@ fn EvaluatePointLight(
 
   var illuminated = 1.0;
   if (light.castShadows != 0u) {
-    // The cube stores normalized radial distance from the light; compare the
-    // receiver's own normalized distance. The bias is a relative epsilon
-    // (scales with far), so it stays scene-adaptive.
     let compare = length(positionToLightWorld) / light.far - light.depthBiasNormalized;
 
     illuminated = sampleShadowMapCube(

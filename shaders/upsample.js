@@ -8,11 +8,13 @@
  *
  * Reference Implementation: https://github.com/keijiro/KinoBloom
  *
+ * - `upsampleBilinear`: 4-tap bilinear upsampler.
+ * - `upsampleTent`: 9-tap bilinear upsampler (tent filter).
+ *
  * @type {string}
  * @alias module:shaders.upsample
  */
 export default /* wgsl */ `
-// 4-tap bilinear upsampler
 fn upsampleBilinear(
   tex: texture_2d<f32>,
   texSampler: sampler,
@@ -30,7 +32,6 @@ fn upsampleBilinear(
   );
 }
 
-// 9-tap bilinear upsampler (tent filter)
 fn upsampleTent(
   tex: texture_2d<f32>,
   texSampler: sampler,

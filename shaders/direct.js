@@ -101,7 +101,7 @@ fn getSurfaceShading(data: ptr<function, PBRData>, light: Light, illuminated: f3
   let L = normalize(light.l);
   let H = normalize(V + L);
 
-  let NdotV = saturateF32(abs(dot(N, V)) + FLT_EPS);
+  let NdotV = data.NdotV;
   let NdotL = saturateF32(dot(N, L));
 
   if (NdotL <= 0.0 || NdotV <= 0.0) {

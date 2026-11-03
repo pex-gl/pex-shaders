@@ -96,10 +96,11 @@ fn getSheenAlbedoScaling(data: ptr<function, PBRData>) {
  * Sheen color
  *
  * `sheenColor` is expected sRGB-encoded (decoded here), `tex` as an `*-srgb`
- * texture (linear when sampled) for the color, with the roughness in its alpha.
+ * texture (linear when sampled) for the color, with the roughness in its
+ * alpha.
  *
- * Requires `encodeDecode`, `math.max3` and `textureCoordinates`.
- * Overrides `USE_SHEEN_ROUGHNESS_FROM_MAIN_TEXTURE`, `DEPTH_PASS_ONLY` and
+ * Requires `encodeDecode`, `math.max3` and `textureCoordinates`. Overrides
+ * `USE_SHEEN_ROUGHNESS_FROM_MAIN_TEXTURE`, `DEPTH_PASS_ONLY` and
  * `DEPTH_PRE_PASS_ONLY`.
  *
  * @type {string}

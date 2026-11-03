@@ -1,8 +1,7 @@
 /**
  * Depth pack
  *
- * Packs a [0, 1] depth into RGBA8.
- * http://spidergl.org/example.php?id=6
+ * Packs a [0, 1] depth into RGBA8. http://spidergl.org/example.php?id=6
  *
  * @type {string}
  * @alias module:shaders.depthPack

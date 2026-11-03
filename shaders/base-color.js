@@ -1,14 +1,14 @@
 /**
  * Base color
  *
- * `baseColor` and `vColor` are expected sRGB-encoded (decoded here), `tex` as an
- * `*-srgb` texture (linear when sampled).
+ * `baseColor` and `vColor` are expected sRGB-encoded (decoded here), `tex` as
+ * an `*-srgb` texture (linear when sampled).
  *
  * Pass `vColor` as `vec4f(1.0)` and `texCoordTransform` as the identity matrix
  * when vertex colors / texture coordinate transforms are not in use.
  *
- * Requires `encodeDecode` and `textureCoordinates`.
- * Overrides `DEPTH_PASS_ONLY` and `DEPTH_PRE_PASS_ONLY`.
+ * Requires `encodeDecode` and `textureCoordinates`. Overrides `DEPTH_PASS_ONLY`
+ * and `DEPTH_PRE_PASS_ONLY`.
  *
  * @type {string}
  * @alias module:shaders.baseColor

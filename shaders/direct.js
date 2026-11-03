@@ -85,12 +85,12 @@ fn clearcoatBRDF(data: PBRData, h: vec3f, NoH: f32, LoH: f32, Fcc: ptr<function,
 /**
  * Surface shading of one light.
  *
- * `data.energyCompensation` scales the base specular lobe back up: single-scatter
- * Cook-Torrance loses energy at high roughness.
+ * `data.energyCompensation` scales the base specular lobe back up:
+ * single-scatter Cook-Torrance loses energy at high roughness.
  *
  * Direct light uses `NdotL`, but clearcoat needs its own `clearcoatNoL` with a
- * normal map: with only a base normal map (no clearcoat normal map), the coating
- * stays smooth on top of the bumpy surface.
+ * normal map: with only a base normal map (no clearcoat normal map), the
+ * coating stays smooth on top of the bumpy surface.
  *
  * @private
  */
@@ -168,8 +168,8 @@ fn getSurfaceShading(data: ptr<function, PBRData>, light: Light, illuminated: f3
  *
  * Requires `brdf`, `encodeDecode`, `math.saturate` and `transmission`.
  * Overrides `USE_SHEEN`, `USE_CLEARCOAT`, `USE_NORMAL_TEXTURE`,
- * `USE_CLEARCOAT_NORMAL_TEXTURE`, `USE_DIFFUSE_TRANSMISSION`, `USE_VOLUME`
- * and `USE_TRANSMISSION`.
+ * `USE_CLEARCOAT_NORMAL_TEXTURE`, `USE_DIFFUSE_TRANSMISSION`, `USE_VOLUME` and
+ * `USE_TRANSMISSION`.
  *
  * @type {string}
  * @alias module:shaders.direct

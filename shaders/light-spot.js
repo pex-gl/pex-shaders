@@ -3,9 +3,8 @@
  *
  * `shadowPos` applies the normal-offset bias in world space before projection,
  * so it doesn't depend on the camera. `texelWorldSize` is the perspective
- * frustum width at the receiver over the map size:
- * `2 * receiverDist * tan(halfFovY) / size`, with
- * `tan(halfFovY) = 1 / projectionMatrix[1][1]`.
+ * frustum width at the receiver over the map size: `2 * receiverDist *
+ * tan(halfFovY) / size`, with `tan(halfFovY) = 1 / projectionMatrix[1][1]`.
  *
  * `lightUV` flips y: clip space y points up, texture v points down.
  *

@@ -5,8 +5,8 @@
  *
  * `sunColor` and `fogColor` are expected sRGB-encoded (decoded here).
  *
- * `insColor` is capped to `maxOpacity` so a background at any distance, infinity
- * included, can show through rather than turn into the fog colour.
+ * `insColor` is capped to `maxOpacity` so a background at any distance,
+ * infinity included, can show through rather than turn into the fog colour.
  *
  * Requires `encodeDecode` and `math.saturate`.
  *

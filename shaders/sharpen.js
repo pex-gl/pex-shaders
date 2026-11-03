@@ -25,12 +25,12 @@
  * - `RCAS_LIMIT`: the strongest lobe the filter is allowed to reach, from the
  *   reference. Past it the negative surrounding weights overshoot into visible
  *   ringing.
- * - `RCAS_EPSILON`: guards the two reciprocals, which are 0/0 on a fully black
- *   or fully white neighbourhood.
- * - `hitMin`/`hitMax`: how far the centre could move before it leaves the
- *   range its neighbours describe — towards black and towards white
- *   respectively. Both are per channel, because a channel that is already at an
- *   extreme is the one that would ring first.
+ * - `RCAS_EPSILON`: guards the two reciprocals, which are 0/0 on a fully black or
+ *   fully white neighbourhood.
+ * - `hitMin`/`hitMax`: how far the centre could move before it leaves the range
+ *   its neighbours describe — towards black and towards white respectively.
+ *   Both are per channel, because a channel that is already at an extreme is
+ *   the one that would ring first.
  * - `lobe`: the tightest channel of `lobeRGB` governs, so colour cannot drift
  *   where one channel still has room and another does not.
  * - A negative lobe on the neighbours is what sharpens; the reciprocal in the

@@ -1,11 +1,11 @@
 /**
- * Percentage-Closer Soft Shadows (PCSS)
- * Papers:
+ * Percentage-Closer Soft Shadows (PCSS) Papers:
+ *
  * - https://developer.download.nvidia.com/shaderlibrary/docs/shadow_PCSS.pdf
  * - https://www.gamedevs.org/uploads/advanced-soft-shadow-mapping-techniques.pdf
  *
- * Depth-texture variant: the blocker search reads raw depth (textureLoad for 2D,
- * textureSampleLevel for cubes) and the penumbra filter uses the comparison
+ * Depth-texture variant: the blocker search reads raw depth (textureLoad for
+ * 2D, textureSampleLevel for cubes) and the penumbra filter uses the comparison
  * sampler (2D) or manual compare (cube). Depth bias is applied by the shadow
  * pass rasterizer (slope-scaled), so no shader-side slope bias is needed here.
  *
@@ -21,8 +21,8 @@
  * from screen-space derivatives of the light-space (uv, depth), so the shadow
  * compare tracks the receiver's own slope across the filter kernel. Without it
  * a surface tilted in light space self-shadows (its up-slope neighbours read as
- * occluders). Must be called in uniform control flow (uses derivatives).
- * Shadow Mapping: GPU-based Tips and Techniques, p41.
+ * occluders). Must be called in uniform control flow (uses derivatives). Shadow
+ * Mapping: GPU-based Tips and Techniques, p41.
  *
  * @private
  */
@@ -71,9 +71,10 @@ fn depthGradient(uv: vec2f, z: f32) -> vec2f {
  * one.
  *
  * `filterRadiusUV` grows with the blocker→receiver separation:
- * - Parallel light (sun): linearly, at a constant rate set by the light's
- *   angular size. Normalizing by frustum depth keeps softness independent of
- *   the (auto-fit) shadow camera placement, and avoids the distance-to-apex
+ *
+ * - Parallel light (sun): linearly, at a constant rate set by the light's angular
+ *   size. Normalizing by frustum depth keeps softness independent of the
+ *   (auto-fit) shadow camera placement, and avoids the distance-to-apex
  *   division that only applies to perspective.
  * - Perspective light: NVIDIA PCSS, similar triangles about the apex, projected
  *   to the near plane where `radiusUV` is measured.

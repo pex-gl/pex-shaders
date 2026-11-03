@@ -16,10 +16,10 @@ import { PCSSCommon, PCSS, PCSSCube } from "./pcss.js";
  * `normalOffsetBias` shifts the shadow lookup off the receiver along its world
  * normal by a few shadow texels before projecting into the light.
  * `texelWorldSize` is one shadow texel in world units at the receiver. Needing
- * no screen-space derivatives, it stays valid where the *camera* grazes the
- * receiver, which is where the receiver-plane bias degenerates and acne appears.
- * The offset grows as the *light* direction gets tangent, as there's a larger
- * depth slope to hide.
+ * no screen-space derivatives, it stays valid where the _camera_ grazes the
+ * receiver, which is where the receiver-plane bias degenerates and acne
+ * appears. The offset grows as the _light_ direction gets tangent, as there's a
+ * larger depth slope to hide.
  *
  * Requires `depthRead` and `math.TWO_PI`.
  *

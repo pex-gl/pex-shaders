@@ -51,7 +51,7 @@
  *   centre is the projection's principal point, dispersion is lateral, and the
  *   streak axes are the diaphragm's.
  *
- * @namespace module:shaders.lensFlare
+ * @namespace Module:shaders.lensFlare
  */
 
 /**
@@ -211,16 +211,16 @@ fn lensFlareVignette(uv: vec2f, params: LensFlareParams) -> f32 {
  *   middle of the viewport. An off-centre or sheared frustum moves the axis
  *   every family is mirrored through, and a flare drawn about the wrong one
  *   drifts against the image it came from.
- * - `aspect`: multiplies a UV delta into square screen space,
- *   `(width / height, 1)`.
+ * - `aspect`: multiplies a UV delta into square screen space, `(width / height,
+ *   1)`.
  * - `clamp`: ceiling on the bright pass, applied before the threshold. Every
  *   family spreads a source's energy over an area, so what is left at a given
  *   distance is the source's value times a falloff. Display white is a fixed
  *   number, so the distance at which a flare stops being visible grows with the
  *   source, and an unbounded HDR value draws a spike across the frame. Unity's
  *   bloom carries the same control for the same reason.
- * - `ghostIntensity`, `ghostReversedIntensity`, `ghostWarpedIntensity`: ghosts
- *   on the far side of the axis, on the near side, and wrapped around it.
+ * - `ghostIntensity`, `ghostReversedIntensity`, `ghostWarpedIntensity`: ghosts on
+ *   the far side of the axis, on the near side, and wrapped around it.
  * - `streakAngleStep`: angle between neighbouring streak axes.
  * - `streakInset`: half a texel of the streak atlas, in band-local units.
  * - `streakStride`: tap spacing of this streak iteration, in atlas texels.
@@ -286,8 +286,8 @@ ${lensFlareVignette}
  * spread towards the frame edge; an even march puts them at intervals no lens
  * produces, which is what makes a flare read as a row of stickers.
  *
- * `side` is +1 for ghosts on the source's own side of the axis and -1 for the far
- * side. Both exist — the sign follows the number of reflections — and they
+ * `side` is +1 for ghosts on the source's own side of the axis and -1 for the
+ * far side. Both exist — the sign follows the number of reflections — and they
  * carry separate intensities because only the count, not the optics, differs.
  *
  * Requires `common`.
@@ -439,7 +439,7 @@ fn lensFlareStreakDirection(band: f32, params: LensFlareParams) -> vec2f {
  * a separable chain along its axis reproduces it rather than approximating it,
  * and a stride that grows geometrically buys reach in log passes.
  *
- * Taps sit at half-integer multiples so their spacing *is* the stride: the six
+ * Taps sit at half-integer multiples so their spacing _is_ the stride: the six
  * of them cover a contiguous run, and the next iteration's copies of that run
  * abut instead of interleaving. Spacing them two strides apart — which is what
  * HDRP's downsampler does — leaves every second position empty, and HDRP gets

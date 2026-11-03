@@ -1,6 +1,6 @@
 /**
- * Tap count and spiral turns. `SAO_NUM_SPIRAL_TURNS` should be a prime number to
- * prevent taps from lining up.
+ * Tap count and spiral turns. `SAO_NUM_SPIRAL_TURNS` should be a prime number
+ * to prevent taps from lining up.
  *
  * @private
  */
@@ -31,7 +31,7 @@ const SAO_MIN_RADIUS: f32 = 3.0;
 `;
 
 /**
- * log2 of the largest tap offset kept at a given level. Under 3 too many taps
+ * Log2 of the largest tap offset kept at a given level. Under 3 too many taps
  * land in the same texel and the variance reads as flicker; over 5 the working
  * set no longer fits in cache. The paper found every value in between
  * equivalent.
@@ -152,7 +152,7 @@ fn saoSample(
  * quad average removes.
  *
  * The derivatives chain rather than both applying to the estimate: after the x
- * pass every lane holds its row's mean, so differentiating *that* in y averages
+ * pass every lane holds its row's mean, so differentiating _that_ in y averages
  * the two rows and leaves every lane with the quad's mean.
  *
  * Bilateral, as the paper has it: a quad straddling a silhouette holds two
@@ -190,13 +190,13 @@ fn saoReconstructQuad(visibility: f32, depth: f32, fragCoord: vec2f) -> f32 {
  *
  * `SAOParams`:
  *
- * - `projInfo`: the four terms that invert the projection, scaled by clip w:
- *   `(2 / (w * P00), -2 / (h * P11), (P20 - P30 - 1) / P00, (1 + P21 - P31) / P11)`.
+ * - `projInfo`: the four terms that invert the projection, scaled by clip w: `(2
+ *   / (w * P00), -2 / (h * P11), (P20 - P30 - 1) / P00, (1 + P21 - P31) /
+ *   P11)`.
  * - `clipW`: clip w = `clipW.x * viewDepth + clipW.y`: the depth under a
  *   perspective projection, 1 under an orthographic one, where the reference
  *   assumes the former.
- * - `projScale`: height in pixels of a 1m object at unit clip w:
- *   `0.5 * h * P11`.
+ * - `projScale`: height in pixels of a 1m object at unit clip w: `0.5 * h * P11`.
  * - `intensity`: darkening factor.
  * - `radius`: world-space AO radius in scene units (r), e.g. 1.0m.
  * - `bias`: bias to avoid AO in smooth corners, e.g. 0.01m.

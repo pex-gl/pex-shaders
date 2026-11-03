@@ -193,14 +193,13 @@ fn motionBlurJitter(pixel: vec2u) -> f32 {
  *   frame's motion.
  * - `centerWeightBias`: bias on the centre sample's weight, the paper's gamma.
  *   Higher keeps more of the unblurred pixel.
- * - `directionBlend`: how quickly sampling swings from across the motion to
- *   along it as a pixel's own motion grows, the paper's zeta.
+ * - `directionBlend`: how quickly sampling swings from across the motion to along
+ *   it as a pixel's own motion grows, the paper's zeta.
  * - `jitterScale`: baseline jitter in pixels, the paper's xi, divided by the
  *   sample count so noise falls as sampling rises without banding taking its
  *   place.
- * - `tileBlend`: how far from a tile border the neighbouring tile's motion
- *   starts being borrowed, the paper's rho. Trades banding at tile edges for
- *   noise.
+ * - `tileBlend`: how far from a tile border the neighbouring tile's motion starts
+ *   being borrowed, the paper's rho. Trades banding at tile edges for noise.
  *
  * Updates: Damien Seguin (2026-08)
  *

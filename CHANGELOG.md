@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+# [3.0.0-alpha.3](https://github.com/pex-gl/pex-shaders/compare/v3.0.0-alpha.2...v3.0.0-alpha.3) (2026-11-03)
+
+### Bug Fixes
+
+* apply normal texture scale to x and y ([e0d0857](https://github.com/pex-gl/pex-shaders/commit/e0d0857a1baf2de255eff331627b0301368ba0d0))
+* build area light quad from world-space half extents ([8c6ec22](https://github.com/pex-gl/pex-shaders/commit/8c6ec22d357c55060572fb8c4e18be9f935d0bd8))
+* flip screen y derivatives in the cotangent frame ([79b1b31](https://github.com/pex-gl/pex-shaders/commit/79b1b3193fec2cb7a0634f7e23b79a615b4b4969))
+* pass the view vector, not its direction, to the cotangent frame ([41b7ea0](https://github.com/pex-gl/pex-shaders/commit/41b7ea0ac2edc5148aa9e09856c796d5d7979f9e))
+* perturb the clearcoat normal from the geometric normal ([5b6ca2f](https://github.com/pex-gl/pex-shaders/commit/5b6ca2fe16469070de7aff8fbb69d0f74df7bf7f))
+
+### Features
+
+* reversed-Z camera depth ([ea5964e](https://github.com/pex-gl/pex-shaders/commit/ea5964e86c883892848ef52d7ca3a72dc8517d35))
+
 # [3.0.0-alpha.2](https://github.com/pex-gl/pex-shaders/compare/v3.0.0-alpha.1...v3.0.0-alpha.2) (2026-10-28)
 
 ### Bug Fixes

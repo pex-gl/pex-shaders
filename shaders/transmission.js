@@ -172,8 +172,8 @@ fn getDiffuseTransmission(
 /**
  * Diffuse transmission with the strength texture only (no color texture).
  *
- * The transmission factor is sampled from its alpha channel, the color stays the
- * raw factor untinted by any texture.
+ * The transmission factor is sampled from its alpha channel, the color stays
+ * the raw factor untinted by any texture.
  *
  * @private
  */
@@ -341,16 +341,15 @@ fn textureBicubic(tex: texture_2d<f32>, texSampler: sampler, uv: vec2f, lod: f32
 /**
  * Transmission
  *
- * Transmission, volume and diffuse transmission inputs, and the bicubic sampling
- * of the captured framebuffer.
+ * Transmission, volume and diffuse transmission inputs, and the bicubic
+ * sampling of the captured framebuffer.
  *
  * Textures are expected linear (transmission in R, thickness in G, diffuse
  * transmission in A), except the diffuse transmission color texture, expected
  * as an `*-srgb` texture (linear when sampled). `attenuationColor` and
  * `diffuseTransmissionColor` are expected linear.
  *
- * Requires `math.saturate` and `textureCoordinates`.
- * Overrides `USE_VOLUME`.
+ * Requires `math.saturate` and `textureCoordinates`. Overrides `USE_VOLUME`.
  *
  * @type {string}
  * @alias module:shaders.transmission

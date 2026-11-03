@@ -2,7 +2,8 @@
  * GGX normal distribution function.
  *
  * https://google.github.io/filament/Filament.md.html#materialsystem/specularbrdf
- * Walter et al. 2007, "Microfacet Models for Refraction through Rough Surfaces"
+ * Walter et al. 2007, "Microfacet Models for Refraction through Rough
+ * Surfaces"
  *
  * Used by: clearcoat
  *
@@ -205,16 +206,15 @@ fn EnvBRDFApproxAB(roughness: f32, NoV: f32) -> vec2f {
  * fragment.
  *
  * `energyCompensation` is the multiple-scattering compensation of a single
- * specular lobe (Turquin 2019 / Kulla-Conty), applied to direct lighting.
- * `Ess` is the single-scattering directional albedo (white furnace, F = 1): the
+ * specular lobe (Turquin 2019 / Kulla-Conty), applied to direct lighting. `Ess`
+ * is the single-scattering directional albedo (white furnace, F = 1): the
  * energy it misses is added back scaled by `f0`.
  * https://blog.selfshadow.com/publications/turquin/ms_comp_final.pdf
  *
  * `FssEss` is the single-scattering specular reflectance (Fdez-Agüera 2019),
  * used by indirect lighting. `FrIBL` is a roughness-dependent Fresnel so smooth
  * grazing angles still reach `f90`. Both share the same DFG, keeping direct and
- * indirect consistent.
- * https://www.jcgt.org/published/0008/01/03/paper.pdf
+ * indirect consistent. https://www.jcgt.org/published/0008/01/03/paper.pdf
  *
  * Call once `f0`, `f90`, `roughness` and `NdotV` are final.
  *

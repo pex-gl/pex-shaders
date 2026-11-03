@@ -15,7 +15,8 @@
  *
  * Updates: Damien Seguin (2023-10)
  *
- * `FXAA_EDGE_THRESHOLD_MIN`/`FXAA_EDGE_THRESHOLD_MAX` defaults match "High" quality.
+ * `FXAA_EDGE_THRESHOLD_MIN`/`FXAA_EDGE_THRESHOLD_MAX` defaults match "High"
+ * quality.
  *
  * Requires a `readLumaTexture(tex, texSampler, uv) -> f32` function from the
  * composing shader.

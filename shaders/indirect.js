@@ -252,8 +252,8 @@ fn EvaluateTransmission(
  * Light probe image based lighting.
  *
  * `rotation` orients world-space directions into the probe's baked (unrotated)
- * reference frame (see pex-renderer's `getEnvironmentRotation`). Applied only at
- * each environment sample site, so `data.normalWorld`/`reflectionWorld`/
+ * reference frame (see pex-renderer's `getEnvironmentRotation`). Applied only
+ * at each environment sample site, so `data.normalWorld`/`reflectionWorld`/
  * `viewWorld` stay true world space for every caller.
  *
  * Multiple-scattering microfacet IBL (Fdez-Agüera 2019): the single- and
@@ -262,18 +262,18 @@ fn EvaluateTransmission(
  * https://www.jcgt.org/published/0008/01/03/paper.pdf
  *
  * `diffuseIrradiance` comes from the bent normal, the average unoccluded
- * direction, so a surface in a crevice gathers from where light reaches it rather
- * than from where it happens to point. Equal to the surface normal when nothing
- * computed one.
+ * direction, so a surface in a crevice gathers from where light reaches it
+ * rather than from where it happens to point. Equal to the surface normal when
+ * nothing computed one.
  *
  * `specularOcclusion` is derived from the diffuse visibility (see
  * `ambientOcclusion.specular`). A no-op where nothing is occluded.
  *
  * `Fr` is single-scattering only: the multiple-scattering energy (`FmsEms`) is
- * carried by the irradiance term, per the paper's composition
- * (`FssEss * radiance + (FmsEms + kD) * irradiance`). Adding it to `Fr` too
- * returns more energy than the surface received: a furnace test on a metal with
- * f0 = 1 reads 1.55 at roughness 1 instead of 1.0.
+ * carried by the irradiance term, per the paper's composition (`FssEss *
+ * radiance + (FmsEms + kD) * irradiance`). Adding it to `Fr` too returns more
+ * energy than the surface received: a furnace test on a metal with f0 = 1 reads
+ * 1.55 at roughness 1 instead of 1.0.
  *
  * @private
  */
@@ -335,8 +335,8 @@ fn EvaluateLightProbe(
  * Indirect lighting
  *
  * Requires `brdf`, `math.PI`, `math.saturate`, `transmission`,
- * `ambientOcclusion.multiBounce` and `ambientOcclusion.specular`.
- * Overrides `USE_CLEARCOAT`, `USE_NORMAL_TEXTURE`, `USE_CLEARCOAT_NORMAL_TEXTURE`,
+ * `ambientOcclusion.multiBounce` and `ambientOcclusion.specular`. Overrides
+ * `USE_CLEARCOAT`, `USE_NORMAL_TEXTURE`, `USE_CLEARCOAT_NORMAL_TEXTURE`,
  * `USE_SHEEN`, `USE_DISPERSION`, `USE_DIFFUSE_TRANSMISSION` and `USE_VOLUME`.
  *
  * @type {string}

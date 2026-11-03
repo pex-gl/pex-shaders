@@ -1,9 +1,9 @@
 /**
  * Percentage-closer filtering on depth textures using a comparison sampler.
- * textureSampleCompareLevel does the depth test (and 2x2 hardware filtering with
- * a linear comparison sampler) at an explicit LOD, so it is safe in non-uniform
- * control flow (unlike textureSampleCompare). `compare` is the receiver's
- * clip-space [0, 1] depth in the light's projection.
+ * textureSampleCompareLevel does the depth test (and 2x2 hardware filtering
+ * with a linear comparison sampler) at an explicit LOD, so it is safe in
+ * non-uniform control flow (unlike textureSampleCompare). `compare` is the
+ * receiver's clip-space [0, 1] depth in the light's projection.
  *
  * Maps are array layers rather than dedicated textures, so every entry point
  * takes the layer alongside the binding. A layer's edges are the texture's
@@ -40,11 +40,12 @@ fn PCF5x5(depths: texture_depth_2d_array, depthSampler: sampler_comparison, laye
 
 /**
  * `textureCubeCompare` uses a regular sampler and compares manually: cube depth
- * maps have no textureLoad, so PCSS's blocker search needs raw reads through the
- * same binding. Lit (1) when the receiver's depth is nearer than (<=) the stored
- * occluder depth.
+ * maps have no textureLoad, so PCSS's blocker search needs raw reads through
+ * the same binding. Lit (1) when the receiver's depth is nearer than (<=) the
+ * stored occluder depth.
  *
- * `sampleOffsetDirections`: https://learnopengl.com/Advanced-Lighting/Shadows/Point-Shadows
+ * `sampleOffsetDirections`:
+ * https://learnopengl.com/Advanced-Lighting/Shadows/Point-Shadows
  *
  * @private
  */

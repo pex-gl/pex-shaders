@@ -52,9 +52,10 @@ fn depthPyramidWeightedMean(depths: vec4f, params: DepthPyramidParams) -> f32 {
 /**
  * Rotated grid subsampling of a quad.
  *
- * `z[m+1](x, y) = z[m](2x + (y & 1), 2y + (x & 1))`. Rotating the choice with the
- * destination parity is what stops the subsample drifting towards one corner of
- * the quad and reintroducing the directional bias averaging would have caused.
+ * `z[m+1](x, y) = z[m](2x + (y & 1), 2y + (x & 1))`. Rotating the choice with
+ * the destination parity is what stops the subsample drifting towards one
+ * corner of the quad and reintroducing the directional bias averaging would
+ * have caused.
  *
  * @private
  */
@@ -73,12 +74,12 @@ fn depthPyramidRotatedGrid(depths: vec4f, destCoord: vec2i) -> f32 {
  * Full resolution source texel of a rotated grid coarse value.
  *
  * The inverse, applied once per level: which full resolution texel a coarse
- * value came from. Only a subsampling filter has one (a filter that combines its
- * quad has no single source), and it is what lets a reader reconstruct a sample
- * at a point that was actually in the scene. Pairing a coarse depth with the
- * reader's own tap position instead displaces the sample off the surface by the
- * depth slope across the level's footprint, which reads as ambient occlusion that
- * grows with how steeply a surface is inclined to the view.
+ * value came from. Only a subsampling filter has one (a filter that combines
+ * its quad has no single source), and it is what lets a reader reconstruct a
+ * sample at a point that was actually in the scene. Pairing a coarse depth with
+ * the reader's own tap position instead displaces the sample off the surface by
+ * the depth slope across the level's footprint, which reads as ambient
+ * occlusion that grows with how steeply a surface is inclined to the view.
  *
  * @private
  */
@@ -110,13 +111,14 @@ fn depthPyramidFilter(depths: vec4f, destCoord: vec2i, params: DepthPyramidParam
 
 /**
  * Screen space to view space depth, with the background pinned to exactly
- * `DEPTH_MAX`, which is what an estimator tests to skip a pixel with no surface.
+ * `DEPTH_MAX`, which is what an estimator tests to skip a pixel with no
+ * surface.
  *
- * Pinned rather than linearized: whether a cleared depth linearizes to just under
- * the far plane or onto it is decided by how the projection rounds in f32, and a
- * value a fraction under it is a surface as far as that test is concerned. Its
- * value is otherwise irrelevant here: anything far past the effect radius
- * occludes nothing. Reversed-Z: the cleared background is 0.
+ * Pinned rather than linearized: whether a cleared depth linearizes to just
+ * under the far plane or onto it is decided by how the projection rounds in
+ * f32, and a value a fraction under it is a surface as far as that test is
+ * concerned. Its value is otherwise irrelevant here: anything far past the
+ * effect radius occludes nothing. Reversed-Z: the cleared background is 0.
  *
  * @private
  */
@@ -136,9 +138,9 @@ fn depthPyramidLinearize(depthTex: texture_depth_2d, pixCoord: vec2i, params: De
  *
  * The pyramid is r32uint holding bitcast floats: core WebGPU has no
  * storage-capable 16-bit single-channel format, and r32float binds as
- * unfilterable-float. It costs nothing: both estimators read the pyramid by point
- * access anyway, since filtering blends depths describing different surfaces,
- * and across mip levels different resolutions of them.
+ * unfilterable-float. It costs nothing: both estimators read the pyramid by
+ * point access anyway, since filtering blends depths describing different
+ * surfaces, and across mip levels different resolutions of them.
  *
  * @private
  */

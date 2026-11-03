@@ -5,9 +5,8 @@
  * texture, R for the separate ones.
  *
  * `MIN_ROUGHNESS` avoids a division by zero in 1/a² and limits specular
- * aliasing. It could be 0.045 with single precision (fp32).
- * Source: Google/Filament/Overview/4.8.3.3 Roughness remapping and clamping,
- * 07/2019
+ * aliasing. It could be 0.045 with single precision (fp32). Source:
+ * Google/Filament/Overview/4.8.3.3 Roughness remapping and clamping, 07/2019
  *
  * Requires `textureCoordinates`.
  *

@@ -2,14 +2,14 @@
  * Position from depth
  *
  * View space position of a raw depth buffer sample, unprojected through the
- * inverse projection: holds for perspective, orthographic, zoom and view offsets.
- * https://mynameismjp.wordpress.com/2010/09/05/position-from-depth-3/
+ * inverse projection: holds for perspective, orthographic, zoom and view
+ * offsets. https://mynameismjp.wordpress.com/2010/09/05/position-from-depth-3/
  *
  * `ndc` flips y: `texCoord` runs downwards, both as fragCoord over the viewport
  * and as the fullscreen pass' texCoord0, where NDC runs up.
  *
- * An infinite far plane's background unprojects to a direction (w = 0): placed at
- * `DEPTH_MAX` along it rather than divided by zero.
+ * An infinite far plane's background unprojects to a direction (w = 0): placed
+ * at `DEPTH_MAX` along it rather than divided by zero.
  *
  * Requires `depthRead`.
  *

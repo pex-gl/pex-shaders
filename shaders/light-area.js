@@ -1,20 +1,20 @@
 /**
  * Area light
  *
- * Real-Time Polygonal-Light Shading with Linearly Transformed Cosines.
- * Eric Heitz, Jonathan Dupuy, Stephen Hill and David Neubelt.
- * ACM Transactions on Graphics (Proceedings of ACM SIGGRAPH 2016) 35(4), 2016.
- * Project page: https://eheitzresearch.wordpress.com/415-2/
+ * Real-Time Polygonal-Light Shading with Linearly Transformed Cosines. Eric
+ * Heitz, Jonathan Dupuy, Stephen Hill and David Neubelt. ACM Transactions on
+ * Graphics (Proceedings of ACM SIGGRAPH 2016) 35(4), 2016. Project page:
+ * https://eheitzresearch.wordpress.com/415-2/
  *
  * `lightUV` flips y: clip space y points up, texture v points down.
  *
  * `dzDuv` is computed before the `castShadows` branch: the receiver-plane bias
  * uses screen-space derivatives, which need uniform control flow.
  *
- * `light.color.w` is luminance (cd/m²), derived by pex-renderer from the light's
- * luminous power. The linearly transformed cosines integrate against an emitter
- * of unit luminance, so it scales both lobes: `spec` already carries the
- * split-sum DFG from the LUT, `diff` is the form factor.
+ * `light.color.w` is luminance (cd/m²), derived by pex-renderer from the
+ * light's luminous power. The linearly transformed cosines integrate against an
+ * emitter of unit luminance, so it scales both lobes: `spec` already carries
+ * the split-sum DFG from the LUT, `diff` is the form factor.
  *
  * Requires `encodeDecode`, `math.random`, `math.saturate` and `shadowing`.
  *

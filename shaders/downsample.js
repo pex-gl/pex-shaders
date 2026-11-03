@@ -8,7 +8,8 @@
  *
  * Reference Implementation: https://github.com/keijiro/KinoBloom
  *
- * - `downsampleBox`: 4x4 box filter plus the center tap (5 taps, center-weighted).
+ * - `downsampleBox`: 4x4 box filter plus the center tap (5 taps,
+ *   center-weighted).
  * - `downsampleBoxAntiFlicker`: 4x4 box filter + Karis's luma weighted average
  *   anti-flicker filter (using max component brightness instead of luma).
  *

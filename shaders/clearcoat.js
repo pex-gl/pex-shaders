@@ -126,8 +126,8 @@ fn f0ClearcoatToSurface(f0: vec3f) -> vec3f {
  *
  * Textures are expected linear: clearcoat in R, roughness in G.
  *
- * Requires `math.saturate`, `normal` and `textureCoordinates`.
- * Overrides `USE_CLEARCOAT_ROUGHNESS_FROM_MAIN_TEXTURE`.
+ * Requires `math.saturate`, `normal` and `textureCoordinates`. Overrides
+ * `USE_CLEARCOAT_ROUGHNESS_FROM_MAIN_TEXTURE`.
  *
  * @type {string}
  * @alias module:shaders.clearcoat

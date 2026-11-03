@@ -9,16 +9,17 @@
  * nine taps, as McGuire12 2.4 has it.
  *
  * Taps run from `-BILATERAL_BLUR_TAP_EXTENT` to `+BILATERAL_BLUR_TAP_EXTENT` in
- * steps of two, and the weights are expressed in those units. The caller's pixel
- * radius is mapped onto them, so the tap count stays the shader's business: the
- * outermost tap lands on `radius`, and `stride` follows from it.
+ * steps of two, and the weights are expressed in those units. The caller's
+ * pixel radius is mapped onto them, so the tap count stays the shader's
+ * business: the outermost tap lands on `radius`, and `stride` follows from it.
  *
- * `BILATERAL_BLUR_GAUSSIAN` and `BILATERAL_BLUR_BASE` are McGuire12's own spatial
- * weights: a stddev-2 Gaussian, plus a 0.3 floor on every tap except the centre.
- * The profile that leaves is nearly flat, and deliberately so — underweighting
- * the centre is what makes nine taps average like ~8.6 independent samples where
- * a plain Gaussian over the same reach manages ~4.8, and variance is what the pass
- * exists to remove. Edges are the range term's business, not the spatial one's.
+ * `BILATERAL_BLUR_GAUSSIAN` and `BILATERAL_BLUR_BASE` are McGuire12's own
+ * spatial weights: a stddev-2 Gaussian, plus a 0.3 floor on every tap except
+ * the centre. The profile that leaves is nearly flat, and deliberately so —
+ * underweighting the centre is what makes nine taps average like ~8.6
+ * independent samples where a plain Gaussian over the same reach manages ~4.8,
+ * and variance is what the pass exists to remove. Edges are the range term's
+ * business, not the spatial one's.
  *
  * The range term in `weight` falls off with the linear depth difference, so the
  * blur stops at a silhouette instead of dragging occlusion over it.

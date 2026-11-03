@@ -73,11 +73,11 @@
  *   - Abs(centerSample.CoC))` — the factor of two deliberately not carried over,
  *       see below), the ring occlusion measured by weight rather than by sample
  *       count (`ringOpacity`, and the early return on a ring that carries none
- *       — see `occluding` in `gather` for why the count is the wrong
- *       measure), a tile carrying each field's smallest radius alongside its
- *       largest with a sentinel for a field it does not hold (`InitMinMaxTile`,
- *       `BIG_NUMBER` 1200), and the ring count scaled by how uniform the tile
- *       is (`ADAPTIVE_SAMPLING`, direction inverted here — see below). Classic
+ *       — see `occluding`in`gather` for why the count is the wrong measure), a
+ *       tile carrying each field's smallest radius alongside its largest with a
+ *       sentinel for a field it does not hold (`InitMinMaxTile`, `BIG_NUMBER`
+ *       1200), and the ring count scaled by how uniform the tile is
+ *       (`ADAPTIVE_SAMPLING`, direction inverted here — see below). Classic
  *       path, the `DepthOfField*`files —`DepthOfFieldGather.compute`: near and
  *       far as separate kernels over separate spans (`KMainNear`, `KMainFar`),
  *       and a near coverage ramped by `smoothstep`before use. Common to both: a
@@ -140,15 +140,15 @@
  *       badly. Rounding the level up closes the same gap. The near field keeps
  *       FidelityFX's half pixel (`rangeThreshNear`). The far field takes a
  *       whole one where they take none, which the clamp below forces: see
- *       `DOF_FAR_FEATHER` in `gather`.
+ *       `DOF_FAR_FEATHER`in`gather`.
  * - **Adaptive sampling runs the other way.** HDRP's mechanism is
  *   `lerp(AdaptiveSamplingWeights.xy, minRadius / maxRadius)`, and the pipeline
  *   packs that vector as `(min(w, 1), max(w, 1))` with `w` defaulting to 0.75 —
  *   so by default a mixed tile gets _fewer_ samples and only a uniform one can
  *   be given more. This spends the extra rings on the mixed tile instead, which
  *   is where the near coverage measurably follows the tile grid. See
- *   `DOF_RING_SCALE` in `gather` for the numbers and the caveat. The
- *   direction only matters because the cap binds, above.
+ *   `DOF_RING_SCALE` in `gather` for the numbers and the caveat. The direction
+ *   only matters because the cap binds, above.
  * - **The far field carries no edge expansion.** Both this and FidelityFX
  *   normalise the far field in the gather (`ffTarget = acc.prevBucket.color /
  *   acc.prevBucket.color.a`), so the stored alpha is one wherever the field has
@@ -167,7 +167,7 @@
  *   sharp image nor a half-resolution gather describes it, at the cost of not
  *   being a fixed kernel.
  *
- * @namespace module:shaders.depthOfField
+ * @namespace Module:shaders.depthOfField
  */
 
 /**
@@ -205,7 +205,6 @@
  *   `focusDistance`.
  * - `focusFalloff`: ramp exponent outside that zone. 1 is linear, above holds
  *   focus longer then blurs faster, below leaves the zone immediately.
- *
  * - `maxCoCRadius`: cap, in half-resolution pixels.
  * - `chromaticAberration`: per-channel displacement of the bokeh, as a fraction
  *   of its radius.
@@ -265,9 +264,9 @@ fn dofDepth(
 `;
 
 /**
- * Thin lens: A * f * |z - zf| / (z * (zf - f)), with the aperture diameter
- * A = f / N. Signed rather than absolute — which field a pixel belongs to is
- * the whole of the separation below.
+ * Thin lens: A * f * |z - zf| / (z * (zf - f)), with the aperture diameter A =
+ * f / N. Signed rather than absolute — which field a pixel belongs to is the
+ * whole of the separation below.
  *
  * @private
  */
@@ -330,8 +329,8 @@ fn dofCoC(depth: f32, focusDistance: f32, params: DepthOfFieldParams) -> f32 {
 `;
 
 /**
- * Circle of confusion from depth, under either model. Requires `common`,
- * and `depth` for the callers that read it off the depth buffer.
+ * Circle of confusion from depth, under either model. Requires `common`, and
+ * `depth` for the callers that read it off the depth buffer.
  *
  * @type {string}
  * @alias module:shaders.depthOfField.coc
@@ -461,8 +460,7 @@ fn dofResolveCoC(
 
 /**
  * Temporal resolve of the circle of confusion, which a jittered raster needs
- * before anything prefilters it. Requires `common`, `depth` and
- * `coc`.
+ * before anything prefilters it. Requires `common`, `depth` and `coc`.
  *
  * @type {string}
  * @alias module:shaders.depthOfField.resolve
@@ -621,11 +619,11 @@ fn dofCoCQuadFromTexture(
  * Half-resolution colour and circle of confusion in one texture: rgb is what
  * the gather spreads, a the signed radius deciding how far.
  *
- * Bilateral, keyed on the circle of confusion rather than on depth: averaging
- * a sharp foreground into a defocused background is what makes a silhouette
- * leak. One texel of the quad stands for the block and the colour is averaged
- * over those agreeing with it — the rule the chain above runs on, and a fixed
- * texel for the same reason.
+ * Bilateral, keyed on the circle of confusion rather than on depth: averaging a
+ * sharp foreground into a defocused background is what makes a silhouette leak.
+ * One texel of the quad stands for the block and the colour is averaged over
+ * those agreeing with it — the rule the chain above runs on, and a fixed texel
+ * for the same reason.
  *
  * @private
  */
@@ -688,8 +686,8 @@ fn dofPrefilter(
 
 /**
  * Half-resolution colour and circle of confusion in one texture. Requires
- * `common`, `depth`, `coc`, `downsample`, `math.saturate`,
- * `luma` and `threshold`.
+ * `common`, `depth`, `coc`, `downsample`, `math.saturate`, `luma` and
+ * `threshold`.
  *
  * @type {string}
  * @alias module:shaders.depthOfField.prefilter
@@ -703,7 +701,8 @@ ${dofPrefilter}
 
 /**
  * Stands in for a field that is absent from the tile, so it loses the smallest
- * magnitude below rather than claiming it. Small enough to hold in a half float.
+ * magnitude below rather than claiming it. Small enough to hold in a half
+ * float.
  *
  * @private
  */
@@ -718,8 +717,8 @@ const DOF_TILE_ABSENT: f32 = 1200.0;
  * Then the same again for the smallest magnitude each field reaches, negated so
  * that every channel reduces by the same max. A tile knowing only its largest
  * radius cannot say whether it holds one surface or two, and the gather needs
- * that: a pixel whose own defocus is a fraction of the tile's is sampled by only
- * the innermost rings, and how many of those there are decides whether its
+ * that: a pixel whose own defocus is a fraction of the tile's is sampled by
+ * only the innermost rings, and how many of those there are decides whether its
  * coverage is an estimate or a guess.
  *
  * @private
@@ -1034,11 +1033,11 @@ fn dofScatter(cocRadius: f32) -> f32 {
  * One ring per pixel of radius, capped, and the level whose texels cover the
  * spacing that leaves between taps.
  *
- * The ring scale widens the cap where the tile holds a range of radii rather than
- * one. The normalisation that makes coverage independent of the tile is exact
- * only in the continuum: with a kernel spanning several times the local radius,
- * only the innermost rings fall inside it and their discreteness swamps the
- * cancellation, so coverage at a silhouette starts to follow the tile grid
+ * The ring scale widens the cap where the tile holds a range of radii rather
+ * than one. The normalisation that makes coverage independent of the tile is
+ * exact only in the continuum: with a kernel spanning several times the local
+ * radius, only the innermost rings fall inside it and their discreteness swamps
+ * the cancellation, so coverage at a silhouette starts to follow the tile grid
  * instead of the surface. Spending the extra rings only where the range is wide
  * keeps that cheap.
  *
@@ -1057,9 +1056,9 @@ fn dofScatter(cocRadius: f32) -> f32 {
  * texels nobody reads: a bright point then reaches some of them and not others,
  * and its disc comes out as separated dots rather than solid.
  *
- * FidelityFX truncates instead, and pays for the gap elsewhere — ringGap
- * widens their acceptance test by exactly the pixels the kernel skips. Rounding
- * up buys the same coverage without a feather that over-covers wherever the cap
+ * FidelityFX truncates instead, and pays for the gap elsewhere — ringGap widens
+ * their acceptance test by exactly the pixels the kernel skips. Rounding up
+ * buys the same coverage without a feather that over-covers wherever the cap
  * binds hard. Taking their rounding without their ringGap is the one
  * combination that does not work: measured on a defocused highlight, the disc's
  * interior goes from a few percent of variation to forty.
@@ -1104,15 +1103,14 @@ fn dofKernel(radius: f32, ringScale: f32, ringCap: i32) -> DoFKernel {
  * its whole disc, and its coverage falls off in plateaus one ring apart — a
  * stepped outline rather than a silhouette. So each field derives its own ring
  * count, spacing and level, and a pixel where only one field is live runs only
- * that loop.
- * Colour and radius come from the same texture through different samplers, and
- * that is not an optimisation to undo. A tap's weight is an inverse disc area,
- * which is singular for a small radius, so a radius interpolated across a
- * silhouette — a value between a foreground's and the background's, belonging
- * to neither — is handed orders of magnitude more influence than the real
- * foreground beside it. Point sampling keeps every radius one a texel actually
- * holds, which is also why each level of the chain stores a texel's radius
- * rather than an average of four.
+ * that loop. Colour and radius come from the same texture through different
+ * samplers, and that is not an optimisation to undo. A tap's weight is an
+ * inverse disc area, which is singular for a small radius, so a radius
+ * interpolated across a silhouette — a value between a foreground's and the
+ * background's, belonging to neither — is handed orders of magnitude more
+ * influence than the real foreground beside it. Point sampling keeps every
+ * radius one a texel actually holds, which is also why each level of the chain
+ * stores a texel's radius rather than an average of four.
  *
  * Colour stays filtered. Point sampling it too would save a fetch and draw a
  * bright texel of a coarse level as a hard square the width of that texel.
@@ -1648,14 +1646,14 @@ fn dofTransitionBlur(
  *
  * Only the fringing that scales with the circle of confusion belongs here. The
  * lateral kind scales with distance from the optical centre instead, and
- * belongs with distortion and vignetting, after the tone map.
- * Three displaced reads, kept as three. The near field is premultiplied, so
- * each channel arrives carrying the coverage of the tap it came from; averaging
- * those into one alpha would leave colour describing a coverage the alpha does
- * not, and a channel can then exceed its own coverage — which composites as a
- * bright fringe along the edge of every near bokeh, exactly where the effect is
- * meant to be seen. Carried as a vec3 coverage instead, so the composite lays
- * each channel over the coverage that produced it.
+ * belongs with distortion and vignetting, after the tone map. Three displaced
+ * reads, kept as three. The near field is premultiplied, so each channel
+ * arrives carrying the coverage of the tap it came from; averaging those into
+ * one alpha would leave colour describing a coverage the alpha does not, and a
+ * channel can then exceed its own coverage — which composites as a bright
+ * fringe along the edge of every near bokeh, exactly where the effect is meant
+ * to be seen. Carried as a vec3 coverage instead, so the composite lays each
+ * channel over the coverage that produced it.
  *
  * @private
  */

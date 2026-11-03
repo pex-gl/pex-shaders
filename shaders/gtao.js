@@ -21,11 +21,12 @@
  *
  * Updates: Damien Seguin (2023-10, 2026-08)
  *
- * @namespace module:shaders.gtao
+ * @namespace Module:shaders.gtao
  */
 
 /**
- * If the offset is under approximately pixel size, push it out to this distance.
+ * If the offset is under approximately pixel size, push it out to this
+ * distance.
  *
  * @private
  */
@@ -91,7 +92,8 @@ fn gtaoFastSqrt(x: f32) -> f32 {
 `;
 
 /**
- * Input [-1, 1] and output [0, PI], from https://seblagarde.wordpress.com/2014/12/01/inverse-trigonometric-functions-gpu-optimization-for-amd-gcn-architecture/
+ * Input [-1, 1] and output [0, PI], from
+ * https://seblagarde.wordpress.com/2014/12/01/inverse-trigonometric-functions-gpu-optimization-for-amd-gcn-architecture/
  *
  * @private
  */
@@ -164,10 +166,10 @@ fn gtaoSpatioTemporalNoise(pixCoord: vec2u, temporalIndex: u32) -> vec2f {
  *
  * `GTAOParams`:
  *
- * - `ndcToViewMul`, `ndcToViewAdd`: view position =
- *   `(ndcToViewMul * uv + ndcToViewAdd) * clip w`. Baked per camera so no pixel evaluates tan(), and so the vertical term
- *   can carry the sign that turns a V-down screen coordinate back into a Y-up
- *   view space.
+ * - `ndcToViewMul`, `ndcToViewAdd`: view position = `(ndcToViewMul * uv +
+ *   ndcToViewAdd) * clip w`. Baked per camera so no pixel evaluates tan(), and
+ *   so the vertical term can carry the sign that turns a V-down screen
+ *   coordinate back into a Y-up view space.
  * - `ndcToViewMulByPixelSize`: ndcToViewMul / viewportSize: view-space size of
  *   one pixel at unit clip w.
  * - `clipW`: clip w = clipW.x * viewspaceZ + clipW.y: the depth under a
@@ -183,12 +185,12 @@ fn gtaoSpatioTemporalNoise(pixCoord: vec2u, temporalIndex: u32) -> vec2f {
  * - `thinOccluderCompensation`: discards samples behind the center sooner,
  *   countering a depth buffer that holds no thickness information.
  * - `finalValuePower`: occlusion = pow(occlusion, finalValuePower).
- * - `mix`: how far to take the term towards full occlusion: 0 leaves the
- *   surface unoccluded, 1 applies the estimate as computed. Applied here rather
- *   than where the term is consumed, since it is consumed as a lighting input.
- * - `depthMipSamplingOffset`: trades memory bandwidth against temporal
- *   stability and thin-object accuracy: higher reads a coarser depth mip at the
- *   same offset.
+ * - `mix`: how far to take the term towards full occlusion: 0 leaves the surface
+ *   unoccluded, 1 applies the estimate as computed. Applied here rather than
+ *   where the term is consumed, since it is consumed as a lighting input.
+ * - `depthMipSamplingOffset`: trades memory bandwidth against temporal stability
+ *   and thin-object accuracy: higher reads a coarser depth mip at the same
+ *   offset.
  * - `denoiseBlurBeta`: center tap weight in the denoiser: higher blurs less.
  * - `noiseIndex`: frameIndex % 64 under a temporal filter, 0 without one.
  *

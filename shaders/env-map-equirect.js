@@ -1,7 +1,9 @@
 /**
- * Based on http://http.developer.nvidia.com/GPUGems/gpugems_ch17.html and http://gl.ict.usc.edu/Data/HighResProbes/
+ * Based on http://http.developer.nvidia.com/GPUGems/gpugems_ch17.html and
+ * http://gl.ict.usc.edu/Data/HighResProbes/
  *
- * flipEnvMap:
+ * FlipEnvMap:
+ *
  * - -1.0 for left handed coorinate system oriented texture (usual case)
  * - 1.0 for right handed coorinate system oriented texture
  *

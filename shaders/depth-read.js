@@ -1,10 +1,10 @@
 /**
  * Linear depth from near/far, for orthographic and perspective projections.
  *
- * The near/far forms serve PCSS penumbra estimation, where the shadow projection
- * type is known and the mapping is conventional; camera depth is reversed-Z and
- * goes through the inverse projection instead (`linearizeDepth`), which carries
- * either convention.
+ * The near/far forms serve PCSS penumbra estimation, where the shadow
+ * projection type is known and the mapping is conventional; camera depth is
+ * reversed-Z and goes through the inverse projection instead
+ * (`linearizeDepth`), which carries either convention.
  *
  * @private
  */
@@ -39,9 +39,9 @@ const DEPTH_MAX: f32 = 1e9;
 /**
  * Linear depth through the inverse projection.
  *
- * Perspective, orthographic, zoomed, off-axis and infinite far alike: view z and
- * w depend on clip z and w only, so the x and y columns drop out. Clamped to
- * `DEPTH_MAX` without dividing by the zero w of an infinite far plane's
+ * Perspective, orthographic, zoomed, off-axis and infinite far alike: view z
+ * and w depend on clip z and w only, so the x and y columns drop out. Clamped
+ * to `DEPTH_MAX` without dividing by the zero w of an infinite far plane's
  * background. A finite far plane's background reads as far.
  *
  * @private

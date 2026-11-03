@@ -70,8 +70,7 @@ fn getNormalTextured(
  * Pass `texCoordTransform` as the identity matrix when no texture coordinate
  * transform is in use.
  *
- * Requires `normalPerturb` and `textureCoordinates`.
- * Overrides `USE_TANGENTS`.
+ * Requires `normalPerturb` and `textureCoordinates`. Overrides `USE_TANGENTS`.
  *
  * @type {string}
  * @alias module:shaders.normal

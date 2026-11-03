@@ -1,9 +1,9 @@
 /**
  * Point light
  *
- * `compare` is the receiver's distance to the light normalized by `far`, as
- * the shadow cube map stores normalized radial distance.
- * `depthBiasNormalized` is relative to `far` too, so it scales with the scene.
+ * `compare` is the receiver's distance to the light normalized by `far`, as the
+ * shadow cube map stores normalized radial distance. `depthBiasNormalized` is
+ * relative to `far` too, so it scales with the scene.
  *
  * Requires `direct`.
  *

@@ -66,204 +66,6 @@ const module = device.createShaderModule({ code });
 <dd></dd>
 </dl>
 
-## Members
-
-<dl>
-<dt><a href="#default">default</a> : <code>string</code></dt>
-<dd><p>Motion blur reconstruction filter</p>
-<p>Tile-based scatter-as-gather: the velocity buffer is reduced to a coarse grid
-of dominant motions, each tile takes the largest motion that could reach it
-from its neighbours, and every pixel then gathers colour along that motion
-weighting each sample by whether it plausibly smeared over the pixel.</p>
-<p>Paper: Guertin, McGuire &amp; Nowrouzezahrai, &quot;A Fast and Stable Feature-Aware
-Motion Blur Filter&quot;, High Performance Graphics 2014 — Appendix A.
-<a href="https://casual-effects.com/research/Guertin2014MotionBlur/">https://casual-effects.com/research/Guertin2014MotionBlur/</a></p>
-<p>It builds on the tile framework of McGuire, Hennessy, Bukowski &amp; Osman, &quot;A
-Reconstruction Filter for Plausible Motion Blur&quot; (I3D 2012), and differs from
-it in the four places that matter: samples alternate between the tile&#39;s
-dominant motion and the pixel&#39;s own so a tile whose neighbours disagree does
-not smear in a direction nothing there is moving; the centre sample is
-weighted and normalised by the sample count rather than special-cased, which
-is what stops thin features ghosting; the depth comparison is relative rather
-than scaled by a scene-dependent constant; and diagonal tiles are only
-considered when their motion actually points inwards.</p>
-<p>Requires <code>math.saturate</code> and <code>depthRead</code>.</p>
-<p>Updates: Damien Seguin (2026-08)</p>
-</dd>
-<dt><a href="#default">default</a> : <code>string</code></dt>
-<dd><p>RCAS (Robust Contrast Adaptive Sharpening)</p>
-<p>The sharpening pass from AMD FidelityFX Super Resolution 1.0, which is CAS
-reduced to what is safe to run after a resolve: no scaling, and a limiter
-derived from the local range so it cannot ring.</p>
-<p>Reference:
-<a href="https://github.com/GPUOpen-Effects/FidelityFX-FSR/blob/master/ffx-fsr/ffx_fsr1.h">https://github.com/GPUOpen-Effects/FidelityFX-FSR/blob/master/ffx-fsr/ffx_fsr1.h</a></p>
-<p>Takes its five taps as parameters rather than sampling: the limiter assumes a
-roughly [0, 1] signal, so a caller working in HDR has to normalise before it
-reaches here and undo that after.</p>
-<p>Requires <code>math.max3</code>.</p>
-<p>Updates: Damien Seguin (2026-08)</p>
-</dd>
-<dt><a href="#default">default</a> : <code>string</code></dt>
-<dd><p>TAA (Temporal Antialiasing)</p>
-<p>Accumulates a jittered sequence of frames into one converged image,
-reprojecting the previous result through this frame&#39;s depth so a moving
-camera keeps what it already resolved.</p>
-<p>Synthesised from the techniques that make it hold up rather than from one
-reference: Karis&#39; tonemapped blend space, reconstruction-filtered current
-sample, rounded min/max neighbourhood and history clipping (&quot;High Quality
-Temporal Supersampling&quot;, SIGGRAPH 2014), Salvi&#39;s variance clipping (&quot;An
-Excursion in Temporal Supersampling&quot;, GDC 2016) widening it where the
-neighbourhood understates the real range, and bicubic history resampling.</p>
-<p>The two halves of the blend have to describe the same thing for the sequence
-to converge: the history is an estimate at the pixel centre, so the current
-frame is reconstructed onto the pixel centre before it is mixed in rather
-than being taken as the one jittered sample stored there.</p>
-<p>Requires <code>luminance</code> and <code>depthRead</code>.</p>
-<p>Updates: Damien Seguin (2026-08)</p>
-</dd>
-</dl>
-
-## Constants
-
-<dl>
-<dt><a href="#multiBounce">multiBounce</a> : <code>string</code></dt>
-<dd><p>GtaoMultiBounce: Jimenez et al. 2016, &quot;Practical Realtime Strategies for
-Accurate Indirect Occlusion&quot;
-<a href="https://github.com/google/filament/blob/e1dfea0f121f3ee0e552fc010f0dde5ed9c7e783/shaders/src/ambient_occlusion.fs">https://github.com/google/filament/blob/e1dfea0f121f3ee0e552fc010f0dde5ed9c7e783/shaders/src/ambient_occlusion.fs</a>
-<a href="https://google.github.io/filament/Materials.md.html#materialdefinitions/materialblock/lighting:multibounceambientocclusion">https://google.github.io/filament/Materials.md.html#materialdefinitions/materialblock/lighting:multibounceambientocclusion</a>
-Returns a color ambient occlusion based on a pre-computed visibility term.
-The albedo term is meant to be the diffuse color or f0 for the diffuse and
-specular terms respectively.</p>
-</dd>
-<dt><a href="#specular">specular</a> : <code>string</code></dt>
-<dd><p>Specular occlusion derived from the diffuse visibility term, after Lagarde
-and de Rousiers 2014, &quot;Moving Frostbite to PBR&quot;.</p>
-<p>Reusing the diffuse visibility for the specular lobe over-occludes a smooth
-surface, whose lobe is narrow enough to miss the occluder entirely.</p>
-<p>Smoothness in <code>visibility</code> matters more here than accuracy. The
-cone-intersection alternative (Jimenez et al. 2016 §4.4, using a bent normal)
-is sharper in principle, but its aperture goes as <code>sqrt(1 - visibility)</code>,
-whose derivative is unbounded at full visibility, and for a smooth material
-its specular cone is a fraction of a degree wide — so it degenerates into a
-step function positioned by the AO term. Fed a screen-space AO buffer sitting
-near 1, per-pixel noise far below the visible threshold lands on both sides
-of that step and reads as binary speckle on grazing surfaces. This one is
-monotone and branchless, and needs no bent normal.</p>
-<p>Requires <a href="#multiBounce">multiBounce</a> for the coloured variant.</p>
-</dd>
-<dt><a href="#texture">texture</a> : <code>string</code></dt>
-<dd><p>The material&#39;s occlusion texture read.</p>
-</dd>
-<dt><a href="#common">common</a> : <code>string</code></dt>
-<dd><p>The parameter block. Every other member builds on it, and it is all the
-gather needs — that pass works from a prefiltered circle of confusion and
-never touches depth.</p>
-</dd>
-<dt><a href="#depth">depth</a> : <code>string</code></dt>
-<dd><p>Linear depth, in the millimetres the thin lens model works in. Requires
-<a href="#common">common</a> and <code>depthRead</code>.</p>
-</dd>
-<dt><a href="#coc">coc</a> : <code>string</code></dt>
-<dd><p>Circle of confusion from depth, under either model. Requires <a href="#common">common</a>,
-and <a href="#depth">depth</a> for the callers that read it off the depth buffer.</p>
-</dd>
-<dt><a href="#focus">focus</a> : <code>string</code></dt>
-<dd><p>Autofocus: the distance the frame focuses at, read off a screen point.
-Requires <a href="#common">common</a> and <a href="#depth">depth</a>.</p>
-</dd>
-<dt><a href="#resolve">resolve</a> : <code>string</code></dt>
-<dd><p>Temporal resolve of the circle of confusion, which a jittered raster needs
-before anything prefilters it. Requires <a href="#common">common</a>, <a href="#depth">depth</a> and
-<a href="#coc">coc</a>.</p>
-</dd>
-<dt><a href="#downsample">downsample</a> : <code>string</code></dt>
-<dd><p>The prefilter&#39;s mip chain, and the bilateral weight it shares with the
-prefilter itself. Needs neither depth nor the parameters — a level is a
-filter over colour and a circle of confusion that are already computed.
-Requires <code>math.saturate</code>.</p>
-</dd>
-<dt><a href="#prefilter">prefilter</a> : <code>string</code></dt>
-<dd><p>Half-resolution colour and circle of confusion in one texture. Requires
-<a href="#common">common</a>, <a href="#depth">depth</a>, <a href="#coc">coc</a>, <a href="#downsample">downsample</a>, <code>math.saturate</code>,
-<code>luma</code> and <code>threshold</code>.</p>
-</dd>
-<dt><a href="#tiles">tiles</a> : <code>string</code></dt>
-<dd><p>The coarse grid that bounds the near field&#39;s search, and its dilation.
-Standalone, like <a href="#downsample">downsample</a>.</p>
-</dd>
-<dt><a href="#gather">gather</a> : <code>string</code></dt>
-<dd><p>The two fields, each gathered over the span it actually needs. Requires
-<a href="#common">common</a>, <code>math.PI</code>, <code>math.TWO_PI</code> and <code>math.saturate</code>.</p>
-</dd>
-<dt><a href="#postFilter">postFilter</a> : <code>string</code></dt>
-<dd><p>The near field&#39;s post filter: a median that rejects the speckle a dithered
-gather leaves along a silhouette. Requires <code>luma</code>.</p>
-</dd>
-<dt><a href="#composite">composite</a> : <code>string</code></dt>
-<dd><p>The two fields over the sharp image, at full resolution, and the debug view.
-Requires <a href="#common">common</a> and <code>math.saturate</code>.</p>
-</dd>
-<dt><a href="#common">common</a> : <code>string</code></dt>
-<dd><p>Constants, parameters and the helpers both passes share. Requires <code>math.PI</code>,
-<code>math.HALF_PI</code>, <code>math.saturate</code> and <code>depthRead</code>.</p>
-</dd>
-<dt><a href="#main">main</a> : <code>string</code></dt>
-<dd><p>The estimator: a horizon search over <code>GTAO_NUM_SLICES</code> slices of
-<code>GTAO_NUM_STEPS_PER_SLICE</code> steps, producing visibility, a bent normal under
-<code>USE_GTAO_BENT_NORMALS</code>, and the edge weights the denoiser needs. Requires
-<a href="#common">common</a>, <code>depthPyramid</code> and <code>colorCorrection</code>.</p>
-</dd>
-<dt><a href="#denoise">denoise</a> : <code>string</code></dt>
-<dd><p>Edge-aware denoiser. Averages a 3x3 neighbourhood weighted by the estimator&#39;s
-edges, so occlusion never crosses a depth discontinuity. <code>finalApply</code>
-restores the UNORM scale and renormalises the bent normal, and belongs on the
-last pass only. Requires <a href="#common">common</a> and <a href="#main">main</a>.</p>
-</dd>
-<dt><a href="#common">common</a> : <code>string</code></dt>
-<dd><p>Parameters, the optical centre remappings and the spectral sweep every family
-samples through. Requires <code>math.TWO_PI</code>.</p>
-</dd>
-<dt><a href="#ghosts">ghosts</a> : <code>string</code></dt>
-<dd><p>Ghosts: the aperture imaged by pairs of internal reflections, scaled about
-the optical centre. Requires <a href="#common">common</a>.</p>
-</dd>
-<dt><a href="#halo">halo</a> : <code>string</code></dt>
-<dd><p>Halo: everything at a fixed distance from the optical axis, brought to the
-same radius. Requires <a href="#common">common</a>.</p>
-</dd>
-<dt><a href="#streak">streak</a> : <code>string</code></dt>
-<dd><p>Streaks: the diaphragm&#39;s diffraction spikes, as one directional blur chain
-per spike axis. Requires <a href="#common">common</a>.</p>
-<p>Every direction lives in one texture, as a horizontal band. The chains have
-to stay separate — blurring a spike along another spike&#39;s axis thickens it
-into a blob rather than crossing it — but they are the same filter with a
-different vector, so banding them keeps the chain at one pass per iteration
-whatever the blade count, instead of one per iteration per direction.</p>
-</dd>
-<dt><a href="#common">common</a> : <code>string</code></dt>
-<dd><p>Quality preset and shared helpers. Required by all three passes.</p>
-<p>The preset overrides map to the reference&#39;s SMAA_PRESET_* blocks: low/medium
-disable diagonal and corner detection outright.</p>
-</dd>
-<dt><a href="#edges">edges</a> : <code>string</code></dt>
-<dd><p>Pass 1: edge detection. Writes the left/top edge pair, and discards where
-there is none — the stencil-like early out the reference relies on.</p>
-<p>Requires <a href="#common">common</a> and, for the color and luma variants, the encodeDecode
-chunk.</p>
-</dd>
-<dt><a href="#weights">weights</a> : <code>string</code></dt>
-<dd><p>Pass 2: blending weight calculation. Searches the edge buffer for the
-distance to each line end, then looks up the precomputed coverage area.</p>
-<p>Requires <a href="#common">common</a>.</p>
-</dd>
-<dt><a href="#blend">blend</a> : <code>string</code></dt>
-<dd><p>Pass 3: neighborhood blending. Mixes the pixel with the neighbor its blending
-weight points at, exploiting bilinear filtering to do it in one tap per
-direction.</p>
-<p>Requires <a href="#common">common</a>.</p>
-</dd>
-</dl>
-
 <a name="module_pex-shaders"></a>
 
 ## pex-shaders
@@ -301,81 +103,59 @@ Re-export SMAA functions and textures
 ## shaders
 
 - [shaders](#module_shaders)
-  - [.math](#module_shaders.math) : <code>object</code>
-  - [.encodeDecode](#module_shaders.encodeDecode) : <code>string</code>
-  - [.luma](#module_shaders.luma) : <code>string</code>
-  - [.luminance](#module_shaders.luminance) : <code>string</code>
-  - [.average](#module_shaders.average) : <code>string</code>
-  - [.lightAmbient](#module_shaders.lightAmbient) : <code>string</code>
-  - [.lightDirectional](#module_shaders.lightDirectional) : <code>string</code>
-  - [.lightPoint](#module_shaders.lightPoint) : <code>string</code>
-  - [.lightSpot](#module_shaders.lightSpot) : <code>string</code>
-  - [.lightArea](#module_shaders.lightArea) : <code>string</code>
-  - [.shadowing](#module_shaders.shadowing) : <code>string</code>
-  - [.brdf](#module_shaders.brdf) : <code>string</code>
-  - [.direct](#module_shaders.direct) : <code>string</code>
-  - [.indirect](#module_shaders.indirect) : <code>string</code>
-  - [.envMapEquirect](#module_shaders.envMapEquirect) : <code>string</code>
-  - [.sky](#module_shaders.sky) : <code>string</code>
-  - [.textureCoordinates](#module_shaders.textureCoordinates) : <code>string</code>
-  - [.baseColor](#module_shaders.baseColor) : <code>string</code>
-  - [.emissive](#module_shaders.emissive) : <code>string</code>
-  - [.normal](#module_shaders.normal) : <code>string</code>
-  - [.normalPerturb](#module_shaders.normalPerturb) : <code>string</code>
-  - [.metallicRoughness](#module_shaders.metallicRoughness) : <code>string</code>
-  - [.specular](#module_shaders.specular) : <code>string</code>
-  - [.specularGlossiness](#module_shaders.specularGlossiness) : <code>string</code>
-  - [.clearcoat](#module_shaders.clearcoat) : <code>string</code>
-  - [.sheenColor](#module_shaders.sheenColor) : <code>string</code>
-  - [.transmission](#module_shaders.transmission) : <code>string</code>
   - [.alpha](#module_shaders.alpha) : <code>string</code>
-  - [.depthRead](#module_shaders.depthRead) : <code>string</code>
+  - [.average](#module_shaders.average) : <code>string</code>
+  - [.baseColor](#module_shaders.baseColor) : <code>string</code>
+  - [.blur](#module_shaders.blur) : <code>string</code>
+  - [.brdf](#module_shaders.brdf) : <code>string</code>
+  - [.clearcoat](#module_shaders.clearcoat) : <code>string</code>
+  - [.colorCorrection](#module_shaders.colorCorrection) : <code>string</code>
+  - [.depthPack](#module_shaders.depthPack) : <code>string</code>
   - [.depthPosition](#module_shaders.depthPosition) : <code>string</code>
   - [.depthPyramid](#module_shaders.depthPyramid) : <code>string</code>
+  - [.depthRead](#module_shaders.depthRead) : <code>string</code>
   - [.depthUnpack](#module_shaders.depthUnpack) : <code>string</code>
-  - [.depthPack](#module_shaders.depthPack) : <code>string</code>
-  - [.lut](#module_shaders.lut) : <code>string</code>
-  - [.vignette](#module_shaders.vignette) : <code>string</code>
-  - [.threshold](#module_shaders.threshold) : <code>string</code>
+  - [.direct](#module_shaders.direct) : <code>string</code>
   - [.downsample](#module_shaders.downsample) : <code>string</code>
-  - [.upsample](#module_shaders.upsample) : <code>string</code>
-  - [.blur](#module_shaders.blur) : <code>string</code>
-  - [.sao](#module_shaders.sao) : <code>string</code>
-  - [.motionBlur](#module_shaders.motionBlur) : <code>string</code>
-  - [.sharpen](#module_shaders.sharpen) : <code>string</code>
-  - [.taa](#module_shaders.taa) : <code>string</code>
-  - [.blur](#module_shaders.blur) : <code>string</code>
-  - [.colorCorrection](#module_shaders.colorCorrection) : <code>string</code>
-  - [.depthPyramid](#module_shaders.depthPyramid) : <code>string</code>
-  - [.downsample](#module_shaders.downsample) : <code>string</code>
+  - [.emissive](#module_shaders.emissive) : <code>string</code>
+  - [.encodeDecode](#module_shaders.encodeDecode) : <code>string</code>
+  - [.envMapEquirect](#module_shaders.envMapEquirect) : <code>string</code>
   - [.filmGrain](#module_shaders.filmGrain) : <code>string</code>
   - [.fog](#module_shaders.fog) : <code>string</code>
   - [.fxaa](#module_shaders.fxaa) : <code>string</code>
+  - [.indirect](#module_shaders.indirect) : <code>string</code>
+  - [.lightAmbient](#module_shaders.lightAmbient) : <code>string</code>
+  - [.lightArea](#module_shaders.lightArea) : <code>string</code>
+  - [.lightDirectional](#module_shaders.lightDirectional) : <code>string</code>
+  - [.lightPoint](#module_shaders.lightPoint) : <code>string</code>
+  - [.lightSpot](#module_shaders.lightSpot) : <code>string</code>
+  - [.luma](#module_shaders.luma) : <code>string</code>
+  - [.luminance](#module_shaders.luminance) : <code>string</code>
+  - [.lut](#module_shaders.lut) : <code>string</code>
+  - [.metallicRoughness](#module_shaders.metallicRoughness) : <code>string</code>
+  - [.motionBlur](#module_shaders.motionBlur) : <code>string</code>
+  - [.normalPerturb](#module_shaders.normalPerturb) : <code>string</code>
+  - [.normal](#module_shaders.normal) : <code>string</code>
   - [.reversibleToneMap](#module_shaders.reversibleToneMap) : <code>string</code>
   - [.sao](#module_shaders.sao) : <code>string</code>
+  - [.shadowing](#module_shaders.shadowing) : <code>string</code>
+  - [.sharpen](#module_shaders.sharpen) : <code>string</code>
+  - [.sheenColor](#module_shaders.sheenColor) : <code>string</code>
   - [.sky](#module_shaders.sky) : <code>string</code>
+  - [.specularGlossiness](#module_shaders.specularGlossiness) : <code>string</code>
+  - [.specular](#module_shaders.specular) : <code>string</code>
+  - [.taa](#module_shaders.taa) : <code>string</code>
+  - [.textureCoordinates](#module_shaders.textureCoordinates) : <code>string</code>
   - [.threshold](#module_shaders.threshold) : <code>string</code>
+  - [.transmission](#module_shaders.transmission) : <code>string</code>
   - [.upsample](#module_shaders.upsample) : <code>string</code>
-  - [.noise](#module_shaders.noise) : <code>object</code>
+  - [.vignette](#module_shaders.vignette) : <code>string</code>
 
-<a name="module_shaders.math"></a>
+<a name="module_shaders.alpha"></a>
 
-### shaders.math : <code>object</code>
+### shaders.alpha : <code>string</code>
 
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.encodeDecode"></a>
-
-### shaders.encodeDecode : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.luma"></a>
-
-### shaders.luma : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.luminance"></a>
-
-### shaders.luminance : <code>string</code>
+Alpha test
 
 **Kind**: static property of [<code>shaders</code>](#module_shaders)
 <a name="module_shaders.average"></a>
@@ -383,194 +163,20 @@ Re-export SMAA functions and textures
 ### shaders.average : <code>string</code>
 
 **Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.lightAmbient"></a>
-
-### shaders.lightAmbient : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.lightDirectional"></a>
-
-### shaders.lightDirectional : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.lightPoint"></a>
-
-### shaders.lightPoint : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.lightSpot"></a>
-
-### shaders.lightSpot : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.lightArea"></a>
-
-### shaders.lightArea : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.shadowing"></a>
-
-### shaders.shadowing : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.brdf"></a>
-
-### shaders.brdf : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.direct"></a>
-
-### shaders.direct : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.indirect"></a>
-
-### shaders.indirect : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.envMapEquirect"></a>
-
-### shaders.envMapEquirect : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.sky"></a>
-
-### shaders.sky : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.textureCoordinates"></a>
-
-### shaders.textureCoordinates : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
 <a name="module_shaders.baseColor"></a>
 
 ### shaders.baseColor : <code>string</code>
 
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.emissive"></a>
+Base color
 
-### shaders.emissive : <code>string</code>
+`baseColor` and `vColor` are expected sRGB-encoded (decoded here), `tex` as
+an `*-srgb` texture (linear when sampled).
 
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.normal"></a>
+Pass `vColor` as `vec4f(1.0)` and `texCoordTransform` as the identity matrix
+when vertex colors / texture coordinate transforms are not in use.
 
-### shaders.normal : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.normalPerturb"></a>
-
-### shaders.normalPerturb : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.metallicRoughness"></a>
-
-### shaders.metallicRoughness : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.specular"></a>
-
-### shaders.specular : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.specularGlossiness"></a>
-
-### shaders.specularGlossiness : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.clearcoat"></a>
-
-### shaders.clearcoat : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.sheenColor"></a>
-
-### shaders.sheenColor : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.transmission"></a>
-
-### shaders.transmission : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.alpha"></a>
-
-### shaders.alpha : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.depthRead"></a>
-
-### shaders.depthRead : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.depthPosition"></a>
-
-### shaders.depthPosition : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.depthPyramid"></a>
-
-### shaders.depthPyramid : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.depthUnpack"></a>
-
-### shaders.depthUnpack : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.depthPack"></a>
-
-### shaders.depthPack : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.lut"></a>
-
-### shaders.lut : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.vignette"></a>
-
-### shaders.vignette : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.threshold"></a>
-
-### shaders.threshold : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.downsample"></a>
-
-### shaders.downsample : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.upsample"></a>
-
-### shaders.upsample : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.blur"></a>
-
-### shaders.blur : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.sao"></a>
-
-### shaders.sao : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.motionBlur"></a>
-
-### shaders.motionBlur : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.sharpen"></a>
-
-### shaders.sharpen : <code>string</code>
-
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.taa"></a>
-
-### shaders.taa : <code>string</code>
+Requires `encodeDecode` and `textureCoordinates`. Overrides `DEPTH_PASS_ONLY`
+and `DEPTH_PRE_PASS_ONLY`.
 
 **Kind**: static property of [<code>shaders</code>](#module_shaders)
 <a name="module_shaders.blur"></a>
@@ -586,14 +192,87 @@ from the center depth, so the blur doesn't bleed across depth discontinuities
 One separable pass along `axis`, reaching `radius` pixels either side over
 nine taps, as McGuire12 2.4 has it.
 
+Taps run from `-BILATERAL_BLUR_TAP_EXTENT` to `+BILATERAL_BLUR_TAP_EXTENT` in
+steps of two, and the weights are expressed in those units. The caller's
+pixel radius is mapped onto them, so the tap count stays the shader's
+business: the outermost tap lands on `radius`, and `stride` follows from it.
+
+`BILATERAL_BLUR_GAUSSIAN` and `BILATERAL_BLUR_BASE` are McGuire12's own
+spatial weights: a stddev-2 Gaussian, plus a 0.3 floor on every tap except
+the centre. The profile that leaves is nearly flat, and deliberately so —
+underweighting the centre is what makes nine taps average like ~8.6
+independent samples where a plain Gaussian over the same reach manages ~4.8,
+and variance is what the pass exists to remove. Edges are the range term's
+business, not the spatial one's.
+
+The range term in `weight` falls off with the linear depth difference, so the
+blur stops at a silhouette instead of dragging occlusion over it.
+
+Requires `depthRead`.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.brdf"></a>
+
+### shaders.brdf : <code>string</code>
+
+BRDF
+
+Distribution, visibility, Fresnel and diffuse terms for the base, clearcoat
+and sheen layers, plus the split-sum DFG fit and multiscatter energy
+compensation.
+
+Requires `math.PI` and `math.saturate`.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.clearcoat"></a>
+
+### shaders.clearcoat : <code>string</code>
+
+Clearcoat
+
+Textures are expected linear: clearcoat in R, roughness in G.
+
+Requires `math.saturate`, `normal` and `textureCoordinates`. Overrides
+`USE_CLEARCOAT_ROUGHNESS_FROM_MAIN_TEXTURE`.
+
 **Kind**: static property of [<code>shaders</code>](#module_shaders)
 <a name="module_shaders.colorCorrection"></a>
 
 ### shaders.colorCorrection : <code>string</code>
 
-Color Correction
+Color correction
+
+Brightness, contrast, saturation and hue adjustments.
 
 https://github.com/CesiumGS/cesium/blob/master/Source/Shaders/Builtin/Functions
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.depthPack"></a>
+
+### shaders.depthPack : <code>string</code>
+
+Depth pack
+
+Packs a [0, 1] depth into RGBA8. http://spidergl.org/example.php?id=6
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.depthPosition"></a>
+
+### shaders.depthPosition : <code>string</code>
+
+Position from depth
+
+View space position of a raw depth buffer sample, unprojected through the
+inverse projection: holds for perspective, orthographic, zoom and view
+offsets. https://mynameismjp.wordpress.com/2010/09/05/position-from-depth-3/
+
+`ndc` flips y: `texCoord` runs downwards, both as fragCoord over the viewport
+and as the fullscreen pass' texCoord0, where NDC runs up.
+
+An infinite far plane's background unprojects to a direction (w = 0): placed
+at `DEPTH_MAX` along it rather than divided by zero.
+
+Requires `depthRead`.
 
 **Kind**: static property of [<code>shaders</code>](#module_shaders)
 <a name="module_shaders.depthPyramid"></a>
@@ -626,6 +305,37 @@ https://research.nvidia.com/sites/default/files/pubs/2012-06_Scalable-Ambient-Ob
 Requires `depthRead` and `math.saturate`.
 
 **Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.depthRead"></a>
+
+### shaders.depthRead : <code>string</code>
+
+Depth read
+
+Linearize a [0, 1] clip-space depth (zero-to-one convention, near at 0) to a
+positive eye-space distance.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.depthUnpack"></a>
+
+### shaders.depthUnpack : <code>string</code>
+
+Depth unpack
+
+Unpacks a [0, 1] depth stored in RGBA8 by `depthPack`.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.direct"></a>
+
+### shaders.direct : <code>string</code>
+
+Direct lighting
+
+Requires `brdf`, `encodeDecode`, `math.saturate` and `transmission`.
+Overrides `USE_SHEEN`, `USE_CLEARCOAT`, `USE_NORMAL_TEXTURE`,
+`USE_CLEARCOAT_NORMAL_TEXTURE`, `USE_DIFFUSE_TRANSMISSION`, `USE_VOLUME` and
+`USE_TRANSMISSION`.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
 <a name="module_shaders.downsample"></a>
 
 ### shaders.downsample : <code>string</code>
@@ -639,17 +349,66 @@ per tap in the fragment stage.
 
 Reference Implementation: https://github.com/keijiro/KinoBloom
 
+- `downsampleBox`: 4x4 box filter plus the center tap (5 taps,
+  center-weighted).
+- `downsampleBoxAntiFlicker`: 4x4 box filter + Karis's luma weighted average
+  anti-flicker filter (using max component brightness instead of luma).
+
+Requires `math.max3`.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.emissive"></a>
+
+### shaders.emissive : <code>string</code>
+
+Emissive
+
+`emissive` and `vColor` are expected sRGB-encoded (decoded here), `tex` as an
+`*-srgb` texture (linear when sampled).
+
+Pass `vColor` as `vec4f(1.0)` and `texCoordTransform` as the identity matrix
+when vertex colors / texture coordinate transforms are not in use.
+
+Requires `encodeDecode` and `textureCoordinates`.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.encodeDecode"></a>
+
+### shaders.encodeDecode : <code>string</code>
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.envMapEquirect"></a>
+
+### shaders.envMapEquirect : <code>string</code>
+
+Based on http://http.developer.nvidia.com/GPUGems/gpugems_ch17.html and
+http://gl.ict.usc.edu/Data/HighResProbes/
+
+FlipEnvMap:
+
+- -1.0 for left handed coorinate system oriented texture (usual case)
+- 1.0 for right handed coorinate system oriented texture
+
+Returns UVs for a WebGPU top-origin texture (pixel 0,0 at the top): the +Y
+direction maps to v = 0 via acos(wcNormal.y).
+
 **Kind**: static property of [<code>shaders</code>](#module_shaders)
 <a name="module_shaders.filmGrain"></a>
 
 ### shaders.filmGrain : <code>string</code>
 
-Film Grain
+Film grain
 
 Reference Implementations:
 
 - https://devlog-martinsh.blogspot.com/2013/05/image-imperfections-and-film-grain-post.html
 - https://www.shadertoy.com/view/4sSXDW
+
+`FILM_GRAIN_QUALITY`: 0 = Random, 1 = Large Film Grain Lottes, 2 = Upitis
+with periodic simplex noise.
+
+Requires `math.random`, `math.saturate`, `noise.common` and `noise.perlin`.
+Overrides `FILM_GRAIN_QUALITY`.
 
 **Kind**: static property of [<code>shaders</code>](#module_shaders)
 <a name="module_shaders.fog"></a>
@@ -658,7 +417,14 @@ Reference Implementations:
 
 Fog
 
-Adapted from from Iñigo Quilez article: https://iquilezles.org/articles/fog/
+Adapted from Iñigo Quilez article: https://iquilezles.org/articles/fog/
+
+`sunColor` and `fogColor` are expected sRGB-encoded (decoded here).
+
+`insColor` is capped to `maxOpacity` so a background at any distance,
+infinity included, can show through rather than turn into the fog colour.
+
+Requires `encodeDecode` and `math.saturate`.
 
 **Kind**: static property of [<code>shaders</code>](#module_shaders)
 <a name="module_shaders.fxaa"></a>
@@ -677,6 +443,235 @@ Reference Implementations:
 - https://gist.github.com/kosua20/0c506b81b3812ac900048059d2383126
 
 Updates: Damien Seguin (2023-10)
+
+`FXAA_EDGE_THRESHOLD_MIN`/`FXAA_EDGE_THRESHOLD_MAX` defaults match "High"
+quality.
+
+Requires a `readLumaTexture(tex, texSampler, uv) -> f32` function from the
+composing shader.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.indirect"></a>
+
+### shaders.indirect : <code>string</code>
+
+Indirect lighting
+
+Requires `brdf`, `math.PI`, `math.saturate`, `transmission`,
+`ambientOcclusion.multiBounce` and `ambientOcclusion.specular`. Overrides
+`USE_CLEARCOAT`, `USE_NORMAL_TEXTURE`, `USE_CLEARCOAT_NORMAL_TEXTURE`,
+`USE_SHEEN`, `USE_DISPERSION`, `USE_DIFFUSE_TRANSMISSION` and `USE_VOLUME`.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.lightAmbient"></a>
+
+### shaders.lightAmbient : <code>string</code>
+
+Ambient light
+
+`light.color.w` is luminance (cd/m²), matching the image based lighting it
+stands in for: an environment of uniform luminance L irradiates a surface
+with πL, and the Lambertian 1/π cancels it back to L.
+
+Requires `encodeDecode`.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.lightArea"></a>
+
+### shaders.lightArea : <code>string</code>
+
+Area light
+
+Real-Time Polygonal-Light Shading with Linearly Transformed Cosines. Eric
+Heitz, Jonathan Dupuy, Stephen Hill and David Neubelt. ACM Transactions on
+Graphics (Proceedings of ACM SIGGRAPH 2016) 35(4), 2016. Project page:
+https://eheitzresearch.wordpress.com/415-2/
+
+`lightUV` flips y: clip space y points up, texture v points down.
+
+`dzDuv` is computed before the `castShadows` branch: the receiver-plane bias
+uses screen-space derivatives, which need uniform control flow.
+
+`light.color.w` is luminance (cd/m²), derived by pex-renderer from the
+light's luminous power. The linearly transformed cosines integrate against an
+emitter of unit luminance, so it scales both lobes: `spec` already carries
+the split-sum DFG from the LUT, `diff` is the form factor.
+
+Requires `encodeDecode`, `math.random`, `math.saturate` and `shadowing`.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.lightDirectional"></a>
+
+### shaders.lightDirectional : <code>string</code>
+
+Directional light
+
+`shadowPos` applies the normal-offset bias in world space before projection,
+so it doesn't depend on the camera. An orthographic frustum's height doesn't
+depend on distance: `texelWorldSize` is `2 / projectionMatrix[1][1]` over the
+map size.
+
+`lightUV` flips y: clip space y points up, texture v points down.
+
+`dzDuv` is computed before the `castShadows` branch: the receiver-plane bias
+uses screen-space derivatives, which need uniform control flow.
+
+Requires `direct` and `shadowing`.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.lightPoint"></a>
+
+### shaders.lightPoint : <code>string</code>
+
+Point light
+
+`compare` is the receiver's distance to the light normalized by `far`, as the
+shadow cube map stores normalized radial distance. `depthBiasNormalized` is
+relative to `far` too, so it scales with the scene.
+
+Requires `direct`.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.lightSpot"></a>
+
+### shaders.lightSpot : <code>string</code>
+
+Spot light
+
+`shadowPos` applies the normal-offset bias in world space before projection,
+so it doesn't depend on the camera. `texelWorldSize` is the perspective
+frustum width at the receiver over the map size: `2 * receiverDist *
+tan(halfFovY) / size`, with `tan(halfFovY) = 1 / projectionMatrix[1][1]`.
+
+`lightUV` flips y: clip space y points up, texture v points down.
+
+`dzDuv` is computed before the `castShadows` branch: the receiver-plane bias
+uses screen-space derivatives, which need uniform control flow.
+
+Requires `direct` and `shadowing`.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.luma"></a>
+
+### shaders.luma : <code>string</code>
+
+ITU-R BT.601
+
+Assumes linear color
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.luminance"></a>
+
+### shaders.luminance : <code>string</code>
+
+ITU-R BT.709-2
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.lut"></a>
+
+### shaders.lut : <code>string</code>
+
+LUT
+
+Color grading through a 64³ lookup table laid out as 8×8 tiles of 64×64 in a
+square `lookupTable` texture of `lutSize` pixels (512).
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.metallicRoughness"></a>
+
+### shaders.metallicRoughness : <code>string</code>
+
+Metallic roughness
+
+`tex` is expected linear: metallic in B and roughness in G for the combined
+texture, R for the separate ones.
+
+`MIN_ROUGHNESS` avoids a division by zero in 1/a² and limits specular
+aliasing. It could be 0.045 with single precision (fp32). Source:
+Google/Filament/Overview/4.8.3.3 Roughness remapping and clamping, 07/2019
+
+Requires `textureCoordinates`.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.motionBlur"></a>
+
+### shaders.motionBlur : <code>string</code>
+
+Motion blur reconstruction filter
+
+Tile-based scatter-as-gather: the velocity buffer is reduced to a coarse grid
+of dominant motions, each tile takes the largest motion that could reach it
+from its neighbours, and every pixel then gathers colour along that motion
+weighting each sample by whether it plausibly smeared over the pixel.
+
+Paper: Guertin, McGuire & Nowrouzezahrai, "A Fast and Stable Feature-Aware
+Motion Blur Filter", High Performance Graphics 2014 — Appendix A.
+https://casual-effects.com/research/Guertin2014MotionBlur/
+
+It builds on the tile framework of McGuire, Hennessy, Bukowski & Osman, "A
+Reconstruction Filter for Plausible Motion Blur" (I3D 2012), and differs from
+it in the four places that matter: samples alternate between the tile's
+dominant motion and the pixel's own so a tile whose neighbours disagree does
+not smear in a direction nothing there is moving; the centre sample is
+weighted and normalised by the sample count rather than special-cased, which
+is what stops thin features ghosting; the depth comparison is relative rather
+than scaled by a scene-dependent constant; and diagonal tiles are only
+considered when their motion actually points inwards.
+
+`MotionBlurParams`:
+
+- `tileSize`: tile size in pixels, and so also the longest motion the filter
+  can see: the neighbourhood pass reaches exactly one tile out, and motion
+  longer than that arrives from a tile nobody looked at.
+- `intensity`: fraction of the frame the shutter is open, applied to the
+  frame's motion.
+- `centerWeightBias`: bias on the centre sample's weight, the paper's gamma.
+  Higher keeps more of the unblurred pixel.
+- `directionBlend`: how quickly sampling swings from across the motion to along
+  it as a pixel's own motion grows, the paper's zeta.
+- `jitterScale`: baseline jitter in pixels, the paper's xi, divided by the
+  sample count so noise falls as sampling rises without banding taking its
+  place.
+- `tileBlend`: how far from a tile border the neighbouring tile's motion starts
+  being borrowed, the paper's rho. Trades banding at tile edges for noise.
+
+Updates: Damien Seguin (2026-08)
+
+Requires `math.saturate` and `depthRead`.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.normalPerturb"></a>
+
+### shaders.normalPerturb : <code>string</code>
+
+Tangent-less normal perturbation
+
+Base technique: Christian Schüler, http://www.thetenthplanet.de/archives/1180
+
+`Ng` solves against the flat per-pixel geometric normal — the cross(dp1, dp2)
+"GetFaceNormal" trick, see https://shaderlabs.org/wiki/Shader_Tricks —
+instead of the smooth shading normal N: on curved/low-poly geometry the two
+diverge (worse at oblique angles), skewing the solved T/B — see the "hard
+edges" case here:
+https://bgolus.medium.com/normal-mapping-for-a-triplanar-shader-10bf39dca05a
+N still becomes the output frame's normal column, so shading itself stays
+smooth.
+
+`dp1`/`dp2` and `duv1`/`duv2` are the pixel triangle's edge vectors, `T`/`B`
+solve the linear system, and `invmax` makes the frame scale-invariant.
+`dp2`/`duv2` negate `dpdy` so screen y points up, as the frame assumes.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.normal"></a>
+
+### shaders.normal : <code>string</code>
+
+Normal
+
+Pass `texCoordTransform` as the identity matrix when no texture coordinate
+transform is in use.
+
+Requires `normalPerturb` and `textureCoordinates`. Overrides `USE_TANGENTS`.
 
 **Kind**: static property of [<code>shaders</code>](#module_shaders)
 <a name="module_shaders.reversibleToneMap"></a>
@@ -703,11 +698,112 @@ https://research.nvidia.com/sites/default/files/pubs/2012-06_Scalable-Ambient-Ob
 
 Reference Implementation: G3D's AmbientOcclusion_AO.pix / _minify.pix.
 
-Requires a depth pyramid built with rotated grid subsampling
-(`DEPTH_PYRAMID_ROTATED_GRID`): the taps reconstruct through its inverse.
-Requires `depthRead`.
-
 Updates: Marcin Ignac (2017-05-08) and Damien Seguin (2023-10, 2026-09)
+
+`SAOParams`:
+
+- `projInfo`: the four terms that invert the projection, scaled by clip w: `(2
+/ (w * P00), -2 / (h * P11), (P20 - P30 - 1) / P00, (1 + P21 - P31) /
+P11)`.
+- `clipW`: clip w = `clipW.x * viewDepth + clipW.y`: the depth under a
+  perspective projection, 1 under an orthographic one, where the reference
+  assumes the former.
+- `projScale`: height in pixels of a 1m object at unit clip w: `0.5 * h * P11`.
+- `intensity`: darkening factor.
+- `radius`: world-space AO radius in scene units (r), e.g. 1.0m.
+- `bias`: bias to avoid AO in smooth corners, e.g. 0.01m.
+
+Expects a depth pyramid built with rotated grid subsampling
+(`DEPTH_PYRAMID_ROTATED_GRID`): the taps reconstruct through its inverse.
+
+Requires `depthPyramid`, `depthRead`, `math.saturate` and `math.TWO_PI`.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.shadowing"></a>
+
+### shaders.shadowing : <code>string</code>
+
+Shadowing
+
+Depth textures sampled with a comparison sampler (2D) for hardware PCF, or a
+regular sampler (cube, manual compare). Slope-scaled depth bias is applied by
+the shadow pass rasterizer, not here. Includes PCF and PCSS.
+
+`compare` is the receiver's clip-space [0, 1] depth in the light projection
+for `getShadow`, and its normalized radial distance for `getPunctualShadow`.
+Outside the shadow frustum (uv or `compare` beyond [0, 1]) there is no
+occluder information: both treat the receiver as lit.
+
+`normalOffsetBias` shifts the shadow lookup off the receiver along its world
+normal by a few shadow texels before projecting into the light.
+`texelWorldSize` is one shadow texel in world units at the receiver. Needing
+no screen-space derivatives, it stays valid where the _camera_ grazes the
+receiver, which is where the receiver-plane bias degenerates and acne
+appears. The offset grows as the _light_ direction gets tangent, as there's a
+larger depth slope to hide.
+
+Requires `depthRead` and `math.TWO_PI`.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.sharpen"></a>
+
+### shaders.sharpen : <code>string</code>
+
+RCAS (Robust Contrast Adaptive Sharpening)
+
+The sharpening pass from AMD FidelityFX Super Resolution 1.0, which is CAS
+reduced to what is safe to run after a resolve: no scaling, and a limiter
+derived from the local range so it cannot ring.
+
+Reference:
+https://github.com/GPUOpen-Effects/FidelityFX-FSR/blob/master/ffx-fsr/ffx_fsr1.h
+
+Takes its five taps as parameters rather than sampling: the limiter assumes a
+roughly [0, 1] signal, so a caller working in HDR has to normalise before it
+reaches here and undo that after.
+
+`rcas` takes the cross around the pixel being sharpened:
+
+      b
+    d e f
+      h
+
+`sharpness` scales the lobe, 0 leaving the centre tap untouched and 1 giving
+the reference's strongest setting — it stands in for FSR's `exp2(-stops)`,
+which covers the same range from the other direction.
+
+- `RCAS_LIMIT`: the strongest lobe the filter is allowed to reach, from the
+  reference. Past it the negative surrounding weights overshoot into visible
+  ringing.
+- `RCAS_EPSILON`: guards the two reciprocals, which are 0/0 on a fully black or
+  fully white neighbourhood.
+- `hitMin`/`hitMax`: how far the centre could move before it leaves the range
+  its neighbours describe — towards black and towards white respectively.
+  Both are per channel, because a channel that is already at an extreme is
+  the one that would ring first.
+- `lobe`: the tightest channel of `lobeRGB` governs, so colour cannot drift
+  where one channel still has room and another does not.
+- A negative lobe on the neighbours is what sharpens; the reciprocal in the
+  result renormalises so a flat neighbourhood comes back unchanged.
+
+Updates: Damien Seguin (2026-08)
+
+Requires `math.max3`.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.sheenColor"></a>
+
+### shaders.sheenColor : <code>string</code>
+
+Sheen color
+
+`sheenColor` is expected sRGB-encoded (decoded here), `tex` as an `*-srgb`
+texture (linear when sampled) for the color, with the roughness in its
+alpha.
+
+Requires `encodeDecode`, `math.max3` and `textureCoordinates`. Overrides
+`USE_SHEEN_ROUGHNESS_FROM_MAIN_TEXTURE`, `DEPTH_PASS_ONLY` and
+`DEPTH_PRE_PASS_ONLY`.
 
 **Kind**: static property of [<code>shaders</code>](#module_shaders)
 <a name="module_shaders.sky"></a>
@@ -733,108 +829,50 @@ Reference Implementation:
 Updates: Marcin Ignac http://twitter.com/marcinignac (2015-09) and Damien
 Seguin (2023-10)
 
-**Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.threshold"></a>
+`cutoffAngle` and `steepness` are an earth shadow hack. `MieConst` and
+`totalRayleighConst` are the Mie and Rayleigh coefficients for the primaries.
+`rayleighZenithLength` and `mieZenithLength` are the optical length at zenith
+for molecules.
 
-### shaders.threshold : <code>string</code>
+`zenithAngle` is cut off at 90° to avoid a singularity in `divider`.
 
-Threshold
-
-A bright pass on an already brightness-scored color: callers compute exposure
-and pick a brightness metric (luma/luminance/average) themselves, since those
-already exist as standalone shaders.
-
-Kino/Unity's quadratic soft knee. What passes is the amount _above_ the
-threshold, not the whole color scaled by how far above it sits, so a value
-crossing the threshold enters from zero instead of arriving at full
-brightness. `softKnee` is the half-width of the ramp as a fraction of the
-threshold; 0 is a hard cutoff, 0.5 a wide fade.
-
-The knee matters most where content sits at the threshold: without it a value
-wobbling by a few percent — a temporal resolve leaves a residual, a thin
-line's coverage changes, a circle of confusion is unsteady — swings the whole
-cutoff and reads as flicker.
+Requires `math.PI` and `math.saturate`.
 
 **Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.upsample"></a>
+<a name="module_shaders.specularGlossiness"></a>
 
-### shaders.upsample : <code>string</code>
+### shaders.specularGlossiness : <code>string</code>
 
-Upsample
+Specular glossiness
 
-Neighbor UVs are taken as parameters rather than recomputed from a base UV
-and texel size: the composing pipeline computes and interpolates them in the
-vertex stage (free via rasterization) instead of paying for the add/multiply
-per tap in the fragment stage.
+`diffuse`, `specular` and `vColor` are expected sRGB-encoded (decoded here).
+The diffuse texture is expected as an `*-srgb` texture, the
+specular-glossiness texture as an `*-srgb` texture for its RGB (specular),
+with its alpha (glossiness) linear.
 
-Reference Implementation: https://github.com/keijiro/KinoBloom
+Pass `vColor` as `vec4f(1.0)` when vertex colors are not in use.
+
+Requires `encodeDecode`, `math.saturate` and `textureCoordinates`.
 
 **Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.noise"></a>
+<a name="module_shaders.specular"></a>
 
-### shaders.noise : <code>object</code>
+### shaders.specular : <code>string</code>
 
-Reference Implementation: https://github.com/stegu/webgl-noise
+Specular
 
-Copyright (C) 2011 by Ashima Arts (Simplex noise) Copyright (C) 2011-2016 by
-Stefan Gustavson (Classic noise and others)
+`specularColor` is expected linear, `specularColorTex` as an `*-srgb` texture
+(linear when sampled) and `specularTex` linear, with the strength in A.
 
-**Kind**: static constant of [<code>shaders</code>](#module_shaders)
-<a name="default"></a>
+Pass `texCoordTransform` as the identity matrix when no texture coordinate
+transform is in use for a given texture slot.
 
-## default : <code>string</code>
+Requires `textureCoordinates`.
 
-Motion blur reconstruction filter
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.taa"></a>
 
-Tile-based scatter-as-gather: the velocity buffer is reduced to a coarse grid
-of dominant motions, each tile takes the largest motion that could reach it
-from its neighbours, and every pixel then gathers colour along that motion
-weighting each sample by whether it plausibly smeared over the pixel.
-
-Paper: Guertin, McGuire & Nowrouzezahrai, "A Fast and Stable Feature-Aware
-Motion Blur Filter", High Performance Graphics 2014 — Appendix A.
-https://casual-effects.com/research/Guertin2014MotionBlur/
-
-It builds on the tile framework of McGuire, Hennessy, Bukowski & Osman, "A
-Reconstruction Filter for Plausible Motion Blur" (I3D 2012), and differs from
-it in the four places that matter: samples alternate between the tile's
-dominant motion and the pixel's own so a tile whose neighbours disagree does
-not smear in a direction nothing there is moving; the centre sample is
-weighted and normalised by the sample count rather than special-cased, which
-is what stops thin features ghosting; the depth comparison is relative rather
-than scaled by a scene-dependent constant; and diagonal tiles are only
-considered when their motion actually points inwards.
-
-Requires `math.saturate` and `depthRead`.
-
-Updates: Damien Seguin (2026-08)
-
-**Kind**: global variable
-<a name="default"></a>
-
-## default : <code>string</code>
-
-RCAS (Robust Contrast Adaptive Sharpening)
-
-The sharpening pass from AMD FidelityFX Super Resolution 1.0, which is CAS
-reduced to what is safe to run after a resolve: no scaling, and a limiter
-derived from the local range so it cannot ring.
-
-Reference:
-https://github.com/GPUOpen-Effects/FidelityFX-FSR/blob/master/ffx-fsr/ffx_fsr1.h
-
-Takes its five taps as parameters rather than sampling: the limiter assumes a
-roughly [0, 1] signal, so a caller working in HDR has to normalise before it
-reaches here and undo that after.
-
-Requires `math.max3`.
-
-Updates: Damien Seguin (2026-08)
-
-**Kind**: global variable
-<a name="default"></a>
-
-## default : <code>string</code>
+### shaders.taa : <code>string</code>
 
 TAA (Temporal Antialiasing)
 
@@ -854,546 +892,115 @@ to converge: the history is an estimate at the pixel centre, so the current
 frame is reconstructed onto the pixel centre before it is mixed in rather
 than being taken as the one jittered sample stored there.
 
-Requires `luminance` and `depthRead`.
+`TAAParams`:
+
+- `inverseViewProjectionMatrix`, `previousViewProjectionMatrix`: both
+  unjittered. The jitter says where geometry was rasterized this frame, not
+  where a world point maps, and reprojecting with it would read the history
+  at the offset instead of at the surface.
+- `inverseProjectionMatrix`: view depth for the disocclusion test, whatever the
+  projection.
+- `blendFactor`: weight given to the current frame, before anything raises it
+  per pixel. The reciprocal is roughly how many frames the estimate averages
+  over, so 0.1 converges over ~10.
+- `varianceGamma`: half-width of the clipping box, in standard deviations of
+  the neighbourhood. Below ~1 the history is clipped so hard it stops
+  accumulating; above ~1.5 ghosting starts to survive.
+- `historyValid`: 0 when there is no history worth blending: the first frame
+  for a camera, and the first after a resize reallocated the history
+  texture.
+- `disocclusionTolerance`: how far the depth recorded at a reprojected position
+  may differ from the one this surface would have had there, as a fraction of
+  that depth, before the two are taken to be different surfaces. 0 disables
+  the test.
+- `depthOffset`: added to every read of what the scene pass wrote — depth,
+  motion vectors. Those are on the jittered raster grid, where a pixel holds
+  the surface half a pixel away and a different one each frame; the history
+  and this pass's output are on pixel centres. Without it the depth this
+  frame recorded and the depth last frame recorded describe different
+  surfaces, and the disocclusion test reads that as a disocclusion — every
+  frame, wherever depth changes fast, which is exactly where the history is
+  worth keeping.
 
 Updates: Damien Seguin (2026-08)
 
-**Kind**: global variable
-<a name="multiBounce"></a>
+Requires `luminance` and `depthRead`.
 
-## multiBounce : <code>string</code>
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.textureCoordinates"></a>
 
-GtaoMultiBounce: Jimenez et al. 2016, "Practical Realtime Strategies for
-Accurate Indirect Occlusion"
-https://github.com/google/filament/blob/e1dfea0f121f3ee0e552fc010f0dde5ed9c7e783/shaders/src/ambient_occlusion.fs
-https://google.github.io/filament/Materials.md.html#materialdefinitions/materialblock/lighting:multibounceambientocclusion
-Returns a color ambient occlusion based on a pre-computed visibility term.
-The albedo term is meant to be the diffuse color or f0 for the diffuse and
-specular terms respectively.
+### shaders.textureCoordinates : <code>string</code>
 
-**Kind**: global constant
-<a name="specular"></a>
+Texture coordinates
 
-## specular : <code>string</code>
+Overrides `USE_TEXCOORD_1`.
 
-Specular occlusion derived from the diffuse visibility term, after Lagarde
-and de Rousiers 2014, "Moving Frostbite to PBR".
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.threshold"></a>
 
-Reusing the diffuse visibility for the specular lobe over-occludes a smooth
-surface, whose lobe is narrow enough to miss the occluder entirely.
+### shaders.threshold : <code>string</code>
 
-Smoothness in `visibility` matters more here than accuracy. The
-cone-intersection alternative (Jimenez et al. 2016 §4.4, using a bent normal)
-is sharper in principle, but its aperture goes as `sqrt(1 - visibility)`,
-whose derivative is unbounded at full visibility, and for a smooth material
-its specular cone is a fraction of a degree wide — so it degenerates into a
-step function positioned by the AO term. Fed a screen-space AO buffer sitting
-near 1, per-pixel noise far below the visible threshold lands on both sides
-of that step and reads as binary speckle on grazing surfaces. This one is
-monotone and branchless, and needs no bent normal.
+Threshold
 
-Requires [multiBounce](#multiBounce) for the coloured variant.
+A bright pass on an already brightness-scored color: callers compute exposure
+and pick a brightness metric (luma/luminance/average) themselves, since those
+already exist as standalone shaders.
 
-**Kind**: global constant
-<a name="texture"></a>
+Kino/Unity's quadratic soft knee. What passes is the amount _above_ the
+threshold, not the whole color scaled by how far above it sits, so a value
+crossing the threshold enters from zero instead of arriving at full
+brightness. `softKnee` is the half-width of the ramp as a fraction of the
+threshold; 0 is a hard cutoff, 0.5 a wide fade. The epsilon in `knee` keeps
+the reciprocal finite at `softKnee` 0, which is what makes that case a hard
+cutoff rather than a division by zero.
 
-## texture : <code>string</code>
+The knee matters most where content sits at the threshold: without it a value
+wobbling by a few percent — a temporal resolve leaves a residual, a thin
+line's coverage changes, a circle of confusion is unsteady — swings the whole
+cutoff and reads as flicker.
 
-The material's occlusion texture read.
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.transmission"></a>
 
-**Kind**: global constant
-<a name="common"></a>
+### shaders.transmission : <code>string</code>
 
-## common : <code>string</code>
+Transmission
 
-The parameter block. Every other member builds on it, and it is all the
-gather needs — that pass works from a prefiltered circle of confusion and
-never touches depth.
+Transmission, volume and diffuse transmission inputs, and the bicubic
+sampling of the captured framebuffer.
 
-**Kind**: global constant
-<a name="depth"></a>
+Textures are expected linear (transmission in R, thickness in G, diffuse
+transmission in A), except the diffuse transmission color texture, expected
+as an `*-srgb` texture (linear when sampled). `attenuationColor` and
+`diffuseTransmissionColor` are expected linear.
 
-## depth : <code>string</code>
+Requires `math.saturate` and `textureCoordinates`. Overrides `USE_VOLUME`.
 
-Linear depth, in the millimetres the thin lens model works in. Requires
-[common](#common) and `depthRead`.
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.upsample"></a>
 
-**Kind**: global constant
-<a name="coc"></a>
+### shaders.upsample : <code>string</code>
 
-## coc : <code>string</code>
+Upsample
 
-Circle of confusion from depth, under either model. Requires [common](#common),
-and [depth](#depth) for the callers that read it off the depth buffer.
+Neighbor UVs are taken as parameters rather than recomputed from a base UV
+and texel size: the composing pipeline computes and interpolates them in the
+vertex stage (free via rasterization) instead of paying for the add/multiply
+per tap in the fragment stage.
 
-**Kind**: global constant
-<a name="focus"></a>
+Reference Implementation: https://github.com/keijiro/KinoBloom
 
-## focus : <code>string</code>
+- `upsampleBilinear`: 4-tap bilinear upsampler.
+- `upsampleTent`: 9-tap bilinear upsampler (tent filter).
 
-Autofocus: the distance the frame focuses at, read off a screen point.
-Requires [common](#common) and [depth](#depth).
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.vignette"></a>
 
-**Kind**: global constant
-<a name="resolve"></a>
+### shaders.vignette : <code>string</code>
 
-## resolve : <code>string</code>
+Vignette
 
-Temporal resolve of the circle of confusion, which a jittered raster needs
-before anything prefilters it. Requires [common](#common), [depth](#depth) and
-[coc](#coc).
-
-**Kind**: global constant
-<a name="downsample"></a>
-
-## downsample : <code>string</code>
-
-The prefilter's mip chain, and the bilateral weight it shares with the
-prefilter itself. Needs neither depth nor the parameters — a level is a
-filter over colour and a circle of confusion that are already computed.
-Requires `math.saturate`.
-
-**Kind**: global constant
-<a name="prefilter"></a>
-
-## prefilter : <code>string</code>
-
-Half-resolution colour and circle of confusion in one texture. Requires
-[common](#common), [depth](#depth), [coc](#coc), [downsample](#downsample), `math.saturate`,
-`luma` and `threshold`.
-
-**Kind**: global constant
-<a name="tiles"></a>
-
-## tiles : <code>string</code>
-
-The coarse grid that bounds the near field's search, and its dilation.
-Standalone, like [downsample](#downsample).
-
-**Kind**: global constant
-<a name="gather"></a>
-
-## gather : <code>string</code>
-
-The two fields, each gathered over the span it actually needs. Requires
-[common](#common), `math.PI`, `math.TWO_PI` and `math.saturate`.
-
-**Kind**: global constant
-<a name="postFilter"></a>
-
-## postFilter : <code>string</code>
-
-The near field's post filter: a median that rejects the speckle a dithered
-gather leaves along a silhouette. Requires `luma`.
-
-**Kind**: global constant
-<a name="composite"></a>
-
-## composite : <code>string</code>
-
-The two fields over the sharp image, at full resolution, and the debug view.
-Requires [common](#common) and `math.saturate`.
-
-**Kind**: global constant
-<a name="common"></a>
-
-## common : <code>string</code>
-
-Constants, parameters and the helpers both passes share. Requires `math.PI`,
-`math.HALF_PI`, `math.saturate` and `depthRead`.
-
-**Kind**: global constant
-<a name="main"></a>
-
-## main : <code>string</code>
-
-The estimator: a horizon search over `GTAO_NUM_SLICES` slices of
-`GTAO_NUM_STEPS_PER_SLICE` steps, producing visibility, a bent normal under
-`USE_GTAO_BENT_NORMALS`, and the edge weights the denoiser needs. Requires
-[common](#common), `depthPyramid` and `colorCorrection`.
-
-**Kind**: global constant
-<a name="denoise"></a>
-
-## denoise : <code>string</code>
-
-Edge-aware denoiser. Averages a 3x3 neighbourhood weighted by the estimator's
-edges, so occlusion never crosses a depth discontinuity. `finalApply`
-restores the UNORM scale and renormalises the bent normal, and belongs on the
-last pass only. Requires [common](#common) and [main](#main).
-
-**Kind**: global constant
-<a name="common"></a>
-
-## common : <code>string</code>
-
-Parameters, the optical centre remappings and the spectral sweep every family
-samples through. Requires `math.TWO_PI`.
-
-**Kind**: global constant
-<a name="ghosts"></a>
-
-## ghosts : <code>string</code>
-
-Ghosts: the aperture imaged by pairs of internal reflections, scaled about
-the optical centre. Requires [common](#common).
-
-**Kind**: global constant
-<a name="halo"></a>
-
-## halo : <code>string</code>
-
-Halo: everything at a fixed distance from the optical axis, brought to the
-same radius. Requires [common](#common).
-
-**Kind**: global constant
-<a name="streak"></a>
-
-## streak : <code>string</code>
-
-Streaks: the diaphragm's diffraction spikes, as one directional blur chain
-per spike axis. Requires [common](#common).
-
-Every direction lives in one texture, as a horizontal band. The chains have
-to stay separate — blurring a spike along another spike's axis thickens it
-into a blob rather than crossing it — but they are the same filter with a
-different vector, so banding them keeps the chain at one pass per iteration
-whatever the blade count, instead of one per iteration per direction.
-
-**Kind**: global constant
-<a name="common"></a>
-
-## common : <code>string</code>
-
-Quality preset and shared helpers. Required by all three passes.
-
-The preset overrides map to the reference's SMAA_PRESET_* blocks: low/medium
-disable diagonal and corner detection outright.
-
-**Kind**: global constant
-<a name="edges"></a>
-
-## edges : <code>string</code>
-
-Pass 1: edge detection. Writes the left/top edge pair, and discards where
-there is none — the stencil-like early out the reference relies on.
-
-Requires [common](#common) and, for the color and luma variants, the encodeDecode
-chunk.
-
-**Kind**: global constant
-<a name="weights"></a>
-
-## weights : <code>string</code>
-
-Pass 2: blending weight calculation. Searches the edge buffer for the
-distance to each line end, then looks up the precomputed coverage area.
-
-Requires [common](#common).
-
-**Kind**: global constant
-<a name="blend"></a>
-
-## blend : <code>string</code>
-
-Pass 3: neighborhood blending. Mixes the pixel with the neighbor its blending
-weight points at, exploiting bilinear filtering to do it in one tap per
-direction.
-
-Requires [common](#common).
-
-**Kind**: global constant
-<a name="ambientOcclusion"></a>
-
-## .ambientOcclusion : <code>object</code>
-
-Ambient Occlusion
-
-Split into parts because its two consumers share only the multi-bounce model:
-the material shader needs the texture read (and with it PBRData),
-post-processing needs the screen-space mix.
-
-**Kind**: static member
-<a name="depthOfField"></a>
-
-## .depthOfField : <code>object</code>
-
-Depth of Field
-
-Tile-based scatter-as-gather at half resolution, near and far fields
-separated: prefilter colour and circle of confusion together, reduce the
-circle of confusion to a coarse grid, gather each field over the span it
-needs, composite back at full resolution.
-
-The arrangement production depth of field converged on — Jimenez, "Next
-Generation Post Processing in Call of Duty: Advanced Warfare" (SIGGRAPH
-2014), Unity's HDRP, AMD's FidelityFX Depth of Field. The reasons are
-structural rather than about cost:
-
-- **Scatter as gather.** Testing per tap whether _that tap's_ disc reaches here
-  means an in-focus pixel has no disc and cannot leak onto a defocused
-  neighbour, and normalising by the weights that did reach reconstructs the
-  background behind a foreground object. A tap's weight is the inverse of its
-  own disc area, which is the half of scattering a gather otherwise loses:
-  what a source delivers per destination is what makes a near field cover its
-  own disc rather than everything the tile can see.
-- **Near and far are different problems.** The far field composites by the
-  destination's own defocus, the near field by its own coverage. One image
-  cannot carry both.
-- **Tiles bound the near search.** A foreground scatters in from wherever it
-  is, so only the neighbourhood knows how far to look. The far field's limit
-  is the destination's own defocus instead.
-- **The highlight boost belongs in the prefilter.** Per tap it is computed per
-  destination, so one bright source is boosted differently by every pixel
-  gathering it and the disc redraws itself as the image moves.
-
-Circles of confusion are signed and in half-resolution pixels of radius
-throughout: positive in front of the focal plane, negative behind it.
-Distances are millimetres, the unit the thin lens model works in.
-
-Split into the passes rather than shipped whole, since most of them share
-only the parameter block: the tile reduction and the mip chain touch neither
-depth nor a circle of confusion, and the post filter needs no more than a
-luminance. Each member names what it requires.
-
-Sources
-
-Pinned, and every claim below names the symbol it comes from.
-
-- Jorge Jimenez, "Next Generation Post Processing in Call of Duty: Advanced
-  Warfare", SIGGRAPH 2014.
-  https://advances.realtimerendering.com/s2014/index.html Scatter as gather
-  at half resolution, the near and far fields as separate images, and the
-  coarse grid that bounds the near search.
-- AMD FidelityFX Depth of Field v1.1.2, `ffx_dof_blur.h`,
-  `ffx_dof_downsample_color.h`, `ffx_dof_composite.h`.
-  https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/tree/v1.1.2/sdk/include/FidelityFX/gpu/dof
-  The arrangement here, closest of the four: one gather pass feeding both
-  fields, a mip chain that carries one texel's radius per block while
-  filtering colour bilaterally against it (`FfxDofDownsampleQuadH`), the
-  inverse-disc-area sample weight (`FfxDofWeight`, written there as
-  `1/(4r^2)` for speed where this uses the real pi), the near coverage that
-  normalises against it (`fgOpacity`, `acc.nearColor.a / (FfxDofWeight(coc =
-tileCoc) * nSamples)`, taken as it is), the outside-in ring bucket ordering
-  and the annulus-overlap geometry of the merge (`FfxDofMergeBuckets` — the
-  geometry only; how full the occluding band is comes from HDRP, below),
-  per-tile radii, one integer mip level for the whole kernel
-  (`FfxDofSampleInput`), and the cubic the near field is composited through
-  (`FfxCubicSpline`).
-- Unity HDRP. Two depth of field implementations live in that one folder and
-  this borrows from both; they are not one algorithm, and a symbol from one
-  will not be found in the other.
-  https://github.com/Unity-Technologies/Graphics/tree/a7e4c051d256a781ab362c64316b125a1e104694/Packages/com.unity.render-pipelines.high-definition/Runtime/PostProcessing/Shaders
-  Physically based path, the `DoF*` files — `DoFGatherUtils.hlsl`,
-  `DoFCoCMinMax.compute`, `DoFGather.compute`: the far field's search bounded
-  by the destination's own defocus (`LoadTileData`, `limit = min(maxFarCoC,
-  2
-
-  - Abs(centerSample.CoC))` — the factor of two deliberately not carried over,
-  see below), the ring occlusion measured by weight rather than by sample
-  count (`ringOpacity`, and the early return on a ring that carries none
-  — see `occluding` in [gather](#gather) for why the count is the wrong
-  measure), a tile carrying each field's smallest radius alongside its
-  largest with a sentinel for a field it does not hold (`InitMinMaxTile`,
-  `BIG_NUMBER` 1200), and the ring count scaled by how uniform the tile
-  is (`ADAPTIVE_SAMPLING`, direction inverted here — see below). Classic
-  path, the `DepthOfField*`files —`DepthOfFieldGather.compute`: near and
-  far as separate kernels over separate spans (`KMainNear`, `KMainFar`),
-  and a near coverage ramped by `smoothstep`before use. Common to both: a
-  radius loaded unfiltered while colour is sampled filtered, and a near
-  gather that reads the chain at`mip = 0.0` because a coarse level cannot
-    describe a silhouette.
-
-- Unity post-processing stack v2,
-  `PostProcessing/Shaders/Builtins/DepthOfField.hlsl`.
-  https://github.com/Unity-Technologies/PostProcessing/blob/v2/PostProcessing/Shaders/Builtins/DepthOfField.hlsl
-  `bgCoC = max(min(samp0.a, samp.a), 0)` against `fgWeight`: the far field
-  tests the destination's own defocus, the near field the tap's own. Sign
-  convention there, and in both HDRP paths, is the opposite of this one —
-  near is negative in all three, positive here.
-
-Deviations
-
-Ordered by what depends on what. The first is structural and most of the rest
-follow from it.
-
-- **Ring occlusion is a hybrid, deliberately.** The bucket ordering and the
-  annulus geometry are FidelityFX's; how much the occluding band attenuates
-  is HDRP's `ringOpacity`, the weight it carries over the weight a full ring
-  at its own radius would. FidelityFX uses the sample count
-  (`currBucket.sampleCount / ringSamples`), which charges for taps that reach
-  nothing: an in-focus surface, or a background too near the focal plane to
-  span the distance, carries no colour and is already absent from the
-  normalisation. Measured against a sharp occluder, where the correct
-  contribution is zero, the count form rims the silhouette with a band as
-  wide as two thirds of the gather and inverts sign across it; the weighted
-  form measures zero. Where occlusion belongs — two backgrounds at different
-  depths — the weighted form still acts, and its reach follows the front
-  layer's own radius instead of ignoring it.
-- **A kernel per field, inside one pass.** FidelityFX runs one kernel sized to
-  `max(nearTile, farTile)` and uses it for both loops (`ffx_dof_blur.h`,
-  `tileRad`, `ins.tileCoc`); HDRP's physically based path does the same.
-  HDRP's classic path gives each field its own span but pays for it with a
-  dispatch each (`DepthOfFieldGather.compute`, `KMainNear` and `KMainFar`).
-  This takes the classic path's spans and FidelityFX's single pass. Sharing a
-  kernel makes a foreground sharper than the background behind it fall off in
-  plateaus one ring apart, because its whole disc gets the two or three
-  innermost rings of a kernel sized for something else. What it costs: both
-  fields draw on one ring budget, where the two-pass form would size them
-  separately.
-- **The near field's span is the dilated tile, the far field's is the pixel's
-  own defocus.** Not a deviation — `DepthOfFieldGather.compute` reads
-  `_InputDilatedCoCTexture` under `NEAR` and `_InputCoCTexture` under `FAR`.
-  What is not carried over is the physically based path's `limit =
-min(maxFarCoC, 2 * abs(centerSample.CoC))` (`LoadTileData`), and only
-  because the factor of two means something different there: with one shared
-  kernel the far span decides which taps are accepted, so widening it costs
-  nothing; here it is the kernel radius, so doubling it would put half the
-  rings in an annulus the acceptance test is about to reject anyway.
-- **`ringGap` is not carried over, and the mip level is rounded up.** It
-  feathers FidelityFX's acceptance test over the pixels an under-sampled
-  kernel steps across. It is near enough free there because their cap never
-  binds — the sample ships `quality = 10` rings against a `cocLimit` of `0.5
-
-  - 0.01 * 1080`, so about 5.4 pixels of radius and 6 rings asked of 10. Here the
-  cap binds routinely, and a feather that widens with the gap over-covers
-  badly. Rounding the level up closes the same gap. The near field keeps
-  FidelityFX's half pixel (`rangeThreshNear`). The far field takes a
-  whole one where they take none, which the clamp below forces: see
-  `DOF_FAR_FEATHER` in [gather](#gather).
-
-- **Adaptive sampling runs the other way.** HDRP's mechanism is
-  `lerp(AdaptiveSamplingWeights.xy, minRadius / maxRadius)`, and the pipeline
-  packs that vector as `(min(w, 1), max(w, 1))` with `w` defaulting to 0.75 —
-  so by default a mixed tile gets _fewer_ samples and only a uniform one can
-  be given more. This spends the extra rings on the mixed tile instead, which
-  is where the near coverage measurably follows the tile grid. See
-  `DOF_RING_SCALE` in [gather](#gather) for the numbers and the caveat. The
-  direction only matters because the cap binds, above.
-- **The far field carries no edge expansion.** Both this and FidelityFX
-  normalise the far field in the gather (`ffTarget = acc.prevBucket.color /
-acc.prevBucket.color.a`), so the stored alpha is one wherever the field has
-  content. Bilinear upsampling at the composite then mixes written texels
-  with unwritten ones, which FidelityFX repairs by dividing through the
-  interpolated alpha a second time (`ffx_dof_composite.h`, "expand background
-  around edges"). Here the unwritten texel is seeded with the sharp colour
-  instead, so the same boundary interpolates towards the image rather than
-  towards nothing. Cheaper, and one fewer divide; slightly under-weights the
-  far field over the one texel where the two blend.
-- **The transition blur scales with the circle of confusion.** FidelityFX
-  crossfades to a fixed-width 3x3 (`FfxDofBlur3x3`, coefficients 0.5453 and
-  0.9717) over the same two handovers this uses (`c1`, `c2` there;
-  `toTransition`, `toField` here). Four bilinear taps that widen with the
-  radius track the growth of the disc across the range where neither the
-  sharp image nor a half-resolution gather describes it, at the cost of not
-  being a fixed kernel.
-
-**Kind**: static member
-<a name="gtao"></a>
-
-## .gtao : <code>object</code>
-
-GTAO (Ground Truth Ambient Occlusion)
-
-Paper:
-https://www.activision.com/cdn/research/Practical_Real_Time_Strategies_for_Accurate_Indirect_Occlusion_NEW%20VERSION_COLOR.pdf
-
-Reference Implementation:
-https://github.com/GameTechDev/XeGTAO/blob/master/Source/Rendering/Shaders/XeGTAO.hlsli
-
-Split into the three passes the technique needs, since they share only the
-constants, the estimator, and the edge-aware denoiser. The depth pyramid the
-estimator samples is built by the shared `depthPyramid` chunk.
-
-Two conventions differ from the reference and everything else follows from
-them. View space here is right-handed with -Z forward, where XeGTAO's is
-left-handed; only the bent normal's construction frame notices, the rest
-being dot and cross products among consistently-signed vectors. And screen
-coordinates are WebGPU's, with V pointing down, which the vertical terms of
-`ndcToViewMul`/`ndcToViewAdd` and the slice direction's `omega` carry the
-sign for.
-
-Updates: Damien Seguin (2023-10, 2026-08)
-
-**Kind**: static member
-<a name="lensFlare"></a>
-
-## .lensFlare : <code>object</code>
-
-Lens Flare
-
-Image-based flare: a bright pass resampled through the optical centre. Three
-families, all of them the same image read at a different coordinate — ghosts
-(the aperture imaged by a pair of internal reflections), a halo (the ring a
-source at a fixed distance from the axis draws), and streaks (the diaphragm's
-diffraction spikes).
-
-The arrangement Unity's HDRP screen space lens flare uses, which is Chapman's
-"Pseudo Lens Flare" (2013) with the ring family added. The physically-based
-tier — Hullin et al. (SIGGRAPH 2011), Lee and Eisemann (EGSR 2013) — traces
-rays through an actual lens prescription and needs both a light list and a
-description of the optics, so it is not a post-process at all. What this
-borrows from it is where the numbers come from rather than how they are
-drawn: the optical centre is the projection's principal point, dispersion is
-lateral (it grows with distance from the axis and vanishes on it), and the
-streak directions are the diaphragm's, not an artist's.
-
-Split into the families rather than shipped whole, since a scene that wants
-only a starburst has no reason to compile the ghost loop: they share the
-parameter block and the spectral sweep, and nothing else.
-
-Coordinates are UV throughout. `aspect` maps a UV delta into a square space
-and back, so a distance that should be measured on screen — the halo radius,
-a streak angle — is not silently measured in a stretched one.
-
-Sources
-
-- John Chapman, "Pseudo Lens Flare" (2013).
-  https://john-chapman.github.io/2017/11/05/pseudo-lens-flare.html The ghost
-  and halo formulation below: resample one bright pass through the optical
-  centre instead of drawing sprites at a projected light position.
-- Unity, "Screen Space Lens Flare" (HDRP/URP 14+).
-  https://github.com/Unity-Technologies/Graphics/blob/master/Packages/com.unity.render-pipelines.core/Runtime/PostProcessing/Shaders/LensFlareScreenSpaceCommon.hlsl
-  Chapman plus the polar family, the spectral sweep and the streak chain.
-  `scaleUV`, `GetFlareTexture` and `FragmentComposition` are the functions
-  these correspond to.
-- Froyok (Lena Piquet), "Custom Lens-Flare in UE4" (2021).
-  https://www.froyok.fr/blog/2021-09-ue4-custom-lens-flare/ Why the ghosts
-  read a blurred bright pass rather than a raw one.
-- Masaki Kawase, "Frame Buffer Postprocessing Effects in DOUBLE-S.T.E.A.L", GDC 2003. http://www.daionet.gr.jp/~masa/archives/GDC2003_DSTEAL.ppt The streak
-  filter: a few taps per pass, stride growing geometrically.
-- Hullin et al., "Physically-Based Real-Time Lens Flare Rendering", SIGGRAPH 2011. doi:10.1145/2010324.1964936
-- Lee and Eisemann, "Practical Real-Time Lens-Flare Rendering", EGSR 2013.
-  doi:10.1111/cgf.12145 The two above trace rays through a lens prescription
-  and need a light list as well as the optics, so neither is a post-process.
-  What this borrows from them is where the numbers come from: the optical
-  centre is the projection's principal point, dispersion is lateral, and the
-  streak axes are the diaphragm's.
-
-**Kind**: static member
-<a name="smaa"></a>
-
-## .smaa : <code>object</code>
-
-SMAA (Enhanced Subpixel Morphological Antialiasing) 1x
-
-Paper: http://www.iryoku.com/smaa/
-
-Reference Implementations:
-
-- https://github.com/iryoku/smaa (SMAA.hlsl)
-- https://github.com/dmnsgn/glsl-smaa
-
-Ported to WGSL keeping the reference's top-left texture origin, which WebGPU
-shares: the GLSL port had to flip the search texture on upload to compensate
-for GL's bottom-left origin, and this one must not.
-
-The three parts map to the three passes: edge detection, blending weight
-calculation against the precomputed area/search textures, and neighborhood
-blending. Every function takes its textures and texel size as parameters —
-shaders declare no bindings.
-
-**Kind**: static member
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
 
 <!-- api-end -->
 

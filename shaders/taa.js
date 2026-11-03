@@ -1,8 +1,8 @@
 /**
  * Blending in a tonemapped space is what stops a single bright sample from
  * dominating: in linear HDR one firefly outweighs the whole neighbourhood, and
- * the clipping box it widens never closes again. Luma-weighted so the compression
- * preserves hue.
+ * the clipping box it widens never closes again. Luma-weighted so the
+ * compression preserves hue.
  *
  * @private
  */
@@ -13,8 +13,8 @@ fn taaTonemap(color: vec3f) -> vec3f {
 `;
 
 /**
- * Exact inverse of taaTonemap: for c' = c / (1 + L), luminance(c') is L / (1 + L),
- * so 1 - luminance(c') is 1 / (1 + L).
+ * Exact inverse of taaTonemap: for c' = c / (1 + L), luminance(c') is L / (1 +
+ * L), so 1 - luminance(c') is 1 / (1 + L).
  *
  * @private
  */
@@ -304,16 +304,15 @@ fn taaDisoccluded(
  * Paints what the resolve decided rather than what it produced, so a frame that
  * will not accumulate says why instead of only looking wrong:
  *
- * - red      no history to blend at all (uniform, so the whole frame goes red)
- * - orange   reprojection rejected: the surface was behind the previous camera
- * - yellow   disoccluded: no depth recorded near where this surface reprojects
- * - magenta  the history for this pixel was off-screen last frame
- * - blue     blended. Green rises as the neighbourhood clip had to pull the
- *            history in — fully green means it was clamped to the box edge,
- *            which is a history the current frame is overruling. Blue itself
- *            rises with the blend factor actually used, so a pixel the
- *            responsive mask has forced to the current frame reads bright
- *            rather than looking like any other blended pixel.
+ * - Red no history to blend at all (uniform, so the whole frame goes red)
+ * - Orange reprojection rejected: the surface was behind the previous camera
+ * - Yellow disoccluded: no depth recorded near where this surface reprojects
+ * - Magenta the history for this pixel was off-screen last frame
+ * - Blue blended. Green rises as the neighbourhood clip had to pull the history
+ *   in — fully green means it was clamped to the box edge, which is a history
+ *   the current frame is overruling. Blue itself rises with the blend factor
+ *   actually used, so a pixel the responsive mask has forced to the current
+ *   frame reads bright rather than looking like any other blended pixel.
  *
  * Both channels answer the same question the rejection colours do — how much of
  * this pixel is the frame in hand rather than the accumulation — so a pixel
@@ -363,8 +362,8 @@ fn taaDebug(rejected: f32, clipped: f32, blendFactor: f32) -> vec4f {
  *   unjittered. The jitter says where geometry was rasterized this frame, not
  *   where a world point maps, and reprojecting with it would read the history
  *   at the offset instead of at the surface.
- * - `inverseProjectionMatrix`: view depth for the disocclusion test, whatever
- *   the projection.
+ * - `inverseProjectionMatrix`: view depth for the disocclusion test, whatever the
+ *   projection.
  * - `blendFactor`: weight given to the current frame, before anything raises it
  *   per pixel. The reciprocal is roughly how many frames the estimate averages
  *   over, so 0.1 converges over ~10.
@@ -372,11 +371,12 @@ fn taaDebug(rejected: f32, clipped: f32, blendFactor: f32) -> vec4f {
  *   the neighbourhood. Below ~1 the history is clipped so hard it stops
  *   accumulating; above ~1.5 ghosting starts to survive.
  * - `historyValid`: 0 when there is no history worth blending: the first frame
- *   for a camera, and the first after a resize reallocated the history texture.
- * - `disocclusionTolerance`: how far the depth recorded at a reprojected
- *   position may differ from the one this surface would have had there, as a
- *   fraction of that depth, before the two are taken to be different surfaces.
- *   0 disables the test.
+ *   for a camera, and the first after a resize reallocated the history
+ *   texture.
+ * - `disocclusionTolerance`: how far the depth recorded at a reprojected position
+ *   may differ from the one this surface would have had there, as a fraction of
+ *   that depth, before the two are taken to be different surfaces. 0 disables
+ *   the test.
  * - `depthOffset`: added to every read of what the scene pass wrote — depth,
  *   motion vectors. Those are on the jittered raster grid, where a pixel holds
  *   the surface half a pixel away and a different one each frame; the history

@@ -160,6 +160,9 @@ fn getTransmissionSample(
 /**
  * Volume refraction of the captured framebuffer, with optional dispersion.
  *
+ * `Fr` is the single-scattering specular reflectance: transmitted light is what
+ * the first interface doesn't reflect.
+ *
  * @private
  */
 const getIBLVolumeRefraction = /* wgsl */ `
@@ -213,10 +216,7 @@ fn getIBLVolumeRefraction(
 
   let attenuatedColor = applyVolumeAttenuation(transmittedLight.xyz, transmissionRayLength, data.attenuationColor, data.attenuationDistance);
 
-  // TODO: double check that's correct
-  let specularColor = Fr;
-
-  return (1.0 - specularColor) * attenuatedColor * data.diffuseColor;
+  return (1.0 - Fr) * attenuatedColor * data.diffuseColor;
 }
 `;
 

@@ -72,14 +72,15 @@ fn getClearcoatRoughnessTextured(
 /**
  * Clearcoat normal from a normal map.
  *
- * Without tangents, `normalMap.y` is flipped so `normalView` matches glTF's
- * right-handed orientation.
+ * The map perturbs `geometricNormalView`, so the coat follows the geometry and
+ * its own normal map only.
  *
  * @private
  */
 const getClearcoatNormalTextured = /* wgsl */ `
 fn getClearcoatNormalTextured(
   data: ptr<function, PBRData>,
+  geometricNormalView: vec3f,
   tex: texture_2d<f32>,
   texSampler: sampler,
   textureScale: f32,
@@ -87,26 +88,7 @@ fn getClearcoatNormalTextured(
   texCoordTransform: mat3x3f,
   frontFacing: bool
 ) {
-  let texCoord = getTextureCoordinatesTransformed(*data, texCoordIndex, texCoordTransform);
-
-  var normalMap = textureSample(tex, texSampler, texCoord).xyz * 2.0 - 1.0;
-  normalMap = vec3f(normalMap.xy * textureScale, normalMap.z);
-  normalMap = normalize(normalMap);
-
-  let N = normalize(data.normalView);
-
-  var normalView: vec3f;
-
-  if (USE_TANGENTS) {
-    let bitangent = cross(N, data.tangentView.xyz) * sign(data.tangentView.w);
-    let TBN = mat3x3f(data.tangentView.xyz, bitangent, N);
-    normalView = normalize(TBN * normalMap);
-  } else {
-    normalMap = vec3f(normalMap.xy * select(-1.0, 1.0, frontFacing), normalMap.z);
-    normalMap.y *= -1.0;
-    normalView = perturb(normalMap, N, -data.positionView, texCoord);
-  }
-
+  let normalView = getNormalMapped(*data, normalize(geometricNormalView), tex, texSampler, textureScale, texCoordIndex, texCoordTransform, frontFacing);
   data.clearcoatNormal = normalize((data.inverseViewMatrix * vec4f(normalView, 0.0)).xyz);
 }
 `;
@@ -114,9 +96,8 @@ fn getClearcoatNormalTextured(
 /**
  * Clearcoat normal from the geometric normal.
  *
- * `geometricNormalView` is the un-perturbed geometric normal (world/view
- * varying), distinct from `data.normalView`, which may already carry the base
- * normal map perturbation.
+ * `geometricNormalView` is the geometric normal, facing the viewer on back
+ * faces, so the coat stays smooth over the base layer's normal map.
  *
  * @private
  */
@@ -145,8 +126,8 @@ fn f0ClearcoatToSurface(f0: vec3f) -> vec3f {
  *
  * Textures are expected linear: clearcoat in R, roughness in G.
  *
- * Requires `math.saturate`, `normalPerturb` and `textureCoordinates`.
- * Overrides `USE_CLEARCOAT_ROUGHNESS_FROM_MAIN_TEXTURE` and `USE_TANGENTS`.
+ * Requires `math.saturate`, `normal` and `textureCoordinates`.
+ * Overrides `USE_CLEARCOAT_ROUGHNESS_FROM_MAIN_TEXTURE`.
  *
  * @type {string}
  * @alias module:shaders.clearcoat

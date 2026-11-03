@@ -184,9 +184,7 @@ fn VisibilityOcclusion(linearRoughness: f32, NdotL: f32, NdotV: f32) -> f32 {
 
 /**
  * Analytic environment BRDF (DFG) fit returning the split-sum scale/bias, so
- * the specular reflectance is `f0 * AB.x + f90 * AB.y`. Shared by the indirect
- * split-sum specular and the direct/indirect multiscatter energy compensation
- * (`getEnergyCompensation`).
+ * the specular reflectance is `f0 * AB.x + f90 * AB.y`.
  *
  * https://www.unrealengine.com/en-US/blog/physically-based-shading-on-mobile
  *
@@ -203,23 +201,33 @@ fn EnvBRDFApproxAB(roughness: f32, NoV: f32) -> vec2f {
 `;
 
 /**
- * Multiple-scattering energy compensation for a single specular lobe (Turquin
- * 2019 / Kulla-Conty).
+ * DFG and the specular energy terms derived from it, evaluated once per
+ * fragment.
  *
- * `Ess` is the single-scattering directional albedo (white furnace, F = 1) from
- * the DFG; the energy it misses is added back scaled by `f0`. Applied to the
- * specular lobe of direct lighting; the indirect path uses the fuller
- * Fdez-Agüera model but the same DFG, keeping the two consistent.
- *
+ * `energyCompensation` is the multiple-scattering compensation of a single
+ * specular lobe (Turquin 2019 / Kulla-Conty), applied to direct lighting.
+ * `Ess` is the single-scattering directional albedo (white furnace, F = 1): the
+ * energy it misses is added back scaled by `f0`.
  * https://blog.selfshadow.com/publications/turquin/ms_comp_final.pdf
+ *
+ * `FssEss` is the single-scattering specular reflectance (Fdez-Agüera 2019),
+ * used by indirect lighting. `FrIBL` is a roughness-dependent Fresnel so smooth
+ * grazing angles still reach `f90`. Both share the same DFG, keeping direct and
+ * indirect consistent.
+ * https://www.jcgt.org/published/0008/01/03/paper.pdf
+ *
+ * Call once `f0`, `f90`, `roughness` and `NdotV` are final.
  *
  * @private
  */
 const getEnergyCompensation = /* wgsl */ `
-fn getEnergyCompensation(f0: vec3f, roughness: f32, NoV: f32) -> vec3f {
-  let dfg = EnvBRDFApproxAB(roughness, NoV);
-  let Ess = dfg.x + dfg.y;
-  return 1.0 + f0 * (1.0 / Ess - 1.0);
+fn getEnergyCompensation(data: ptr<function, PBRData>) {
+  data.dfg = EnvBRDFApproxAB(data.roughness, data.NdotV);
+  let Ess = data.dfg.x + data.dfg.y;
+  data.energyCompensation = 1.0 + data.f0 * (1.0 / Ess - 1.0);
+  let FrIBL = max(vec3f(1.0 - data.roughness), data.f0) - data.f0;
+  let kS = data.f0 + FrIBL * pow(1.0 - data.NdotV, 5.0);
+  data.FssEss = kS * data.dfg.x + data.f90 * data.dfg.y;
 }
 `;
 

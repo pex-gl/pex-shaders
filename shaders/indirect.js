@@ -225,8 +225,8 @@ fn getIBLVolumeRefraction(
  *
  * Decoupled from the reflection probe so it runs whether or not a probe is
  * present. The single-scattering specular reflectance (Fdez-Agüera `FssEss`) is
- * recomputed locally from the DFG rather than taken from the probe's accumulated
- * indirect specular, so the energy split holds either way.
+ * read from `data` rather than taken from the probe's accumulated indirect
+ * specular, so the energy split holds either way.
  *
  * @private
  */
@@ -240,12 +240,7 @@ fn EvaluateTransmission(
   projectionMatrix: mat4x4f,
   viewMatrix: mat4x4f
 ) {
-  let f_ab = EnvBRDFApproxAB(data.roughness, data.NdotV);
-  let FrIBL = max(vec3f(1.0 - data.roughness), data.f0) - data.f0;
-  let kS = data.f0 + FrIBL * pow(1.0 - data.NdotV, 5.0);
-  let FssEss = kS * f_ab.x + data.f90 * f_ab.y;
-
-  var Ft = getIBLVolumeRefraction(data, FssEss, captureTexture, captureTextureSampler, viewportSize, modelMatrix, projectionMatrix, viewMatrix);
+  var Ft = getIBLVolumeRefraction(data, data.FssEss, captureTexture, captureTextureSampler, viewportSize, modelMatrix, projectionMatrix, viewMatrix);
   Ft *= data.transmission;
   // Scale the accumulated indirect diffuse (probe + none) by the opaque fraction.
   data.indirectDiffuse *= (1.0 - data.transmission);
@@ -262,7 +257,7 @@ fn EvaluateTransmission(
  * `viewWorld` stay true world space for every caller.
  *
  * Multiple-scattering microfacet IBL (Fdez-Agüera 2019): the single- and
- * multiple-scattering terms are derived from the same DFG (`f_ab`) evaluation, so
+ * multiple-scattering terms are derived from the same DFG (`data.dfg`), so
  * rough surfaces recover the energy a single-scatter split-sum would lose.
  * https://www.jcgt.org/published/0008/01/03/paper.pdf
  *
@@ -293,12 +288,8 @@ fn EvaluateLightProbe(
   numMipLevels: f32,
   sh: array<vec4f, 9>
 ) {
-  let f_ab = EnvBRDFApproxAB(data.roughness, data.NdotV);
-  // Roughness-dependent Fresnel so smooth grazing angles still reach f90.
-  let FrIBL = max(vec3f(1.0 - data.roughness), data.f0) - data.f0;
-  let kS = data.f0 + FrIBL * pow(1.0 - data.NdotV, 5.0);
-  let FssEss = kS * f_ab.x + data.f90 * f_ab.y;
-  let Ems = 1.0 - (f_ab.x + f_ab.y);
+  let FssEss = data.FssEss;
+  let Ems = 1.0 - (data.dfg.x + data.dfg.y);
   let Favg = data.f0 + (1.0 - data.f0) / 21.0;
   let FmsEms = Ems * FssEss * Favg / (1.0 - Favg * Ems);
   // Energy left for the diffuse lobe after single + multiple specular scattering.

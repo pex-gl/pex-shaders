@@ -80,6 +80,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   data.indirectDiffuse = vec3f(0.0);
   data.indirectSpecular = vec3f(0.0);
   data.transmitted = vec3f(0.0);
+  getEnergyCompensation(&data);
 
   // 1 / 0.282095 is the L0 basis inverse: shIrradiance() then returns 1.0 for
   // any normal, i.e. the irradiance of a constant-1.0 environment.

@@ -85,7 +85,7 @@ fn clearcoatBRDF(data: PBRData, h: vec3f, NoH: f32, LoH: f32, Fcc: ptr<function,
 /**
  * Surface shading of one light.
  *
- * `energyCompensation` scales the base specular lobe back up: single-scatter
+ * `data.energyCompensation` scales the base specular lobe back up: single-scatter
  * Cook-Torrance loses energy at high roughness.
  *
  * Direct light uses `NdotL`, but clearcoat needs its own `clearcoatNoL` with a
@@ -122,8 +122,6 @@ fn getSurfaceShading(data: ptr<function, PBRData>, light: Light, illuminated: f3
   var Fd = DiffuseLambert() * data.diffuseColor;
   let Fr = F * Vis * D;
 
-  let energyCompensation = getEnergyCompensation(data.f0, data.roughness, NdotV);
-
   if (USE_DIFFUSE_TRANSMISSION) {
     var diffuse_btdf = light.attenuation * saturateF32(dot(-N, L)) * (DiffuseLambert() * data.diffuseTransmissionColor);
 
@@ -137,7 +135,7 @@ fn getSurfaceShading(data: ptr<function, PBRData>, light: Light, illuminated: f3
     Fd *= (1.0 - data.transmission);
   }
 
-  var color = Fd + Fr * energyCompensation;
+  var color = Fd + Fr * data.energyCompensation;
 
   if (USE_SHEEN) {
     color *= data.sheenAlbedoScaling;

@@ -17,7 +17,7 @@
  *   last pass.
  *
  * @type {string}
- * @alias module:shaders.gaussianBlur
+ * @alias module:shaders.blurGaussian
  */
 export default /* wgsl */ `
 fn gaussianBlurTap(tex: texture_2d<f32>, texSampler: sampler, uv: vec2f, premultiply: bool) -> vec4f {

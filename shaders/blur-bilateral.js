@@ -27,7 +27,7 @@
  * Requires `depthRead`.
  *
  * @type {string}
- * @alias module:shaders.blur
+ * @alias module:shaders.blurBilateral
  */
 export default /* wgsl */ `
 const BILATERAL_BLUR_TAP_EXTENT: f32 = 8.0;

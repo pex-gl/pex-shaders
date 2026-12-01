@@ -48,6 +48,7 @@ export { default as fxaa } from "./fxaa.js";
 export { default as filmGrain } from "./film-grain.js";
 export { default as lut } from "./lut.js";
 export { default as colorCorrection } from "./color-correction.js";
+export { default as blend } from "./blend.js";
 export { default as vignette } from "./vignette.js";
 
 export { default as reversibleToneMap } from "./reversible-tone-map.js";
@@ -56,6 +57,7 @@ export { default as threshold } from "./threshold.js";
 export { default as downsample } from "./downsample.js";
 export { default as upsample } from "./upsample.js";
 export { default as blur } from "./blur.js";
+export { default as gaussianBlur } from "./gaussian-blur.js";
 export * as depthOfField from "./depth-of-field.js";
 export * as lensFlare from "./lens-flare.js";
 export * as gtao from "./gtao.js";

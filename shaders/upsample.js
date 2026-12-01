@@ -23,13 +23,12 @@ fn upsampleBilinear(
   uvLeftDown: vec2f,
   uvRightDown: vec2f
 ) -> vec4f {
-  return vec4f(
-    textureSampleLevel(tex, texSampler, uvLeftDown, 0.0).rgb * 0.25 +
-    textureSampleLevel(tex, texSampler, uvRightDown, 0.0).rgb * 0.25 +
-    textureSampleLevel(tex, texSampler, uvLeftUp, 0.0).rgb * 0.25 +
-    textureSampleLevel(tex, texSampler, uvRightUp, 0.0).rgb * 0.25,
-    1.0
-  );
+  return (
+    textureSampleLevel(tex, texSampler, uvLeftDown, 0.0) +
+    textureSampleLevel(tex, texSampler, uvRightDown, 0.0) +
+    textureSampleLevel(tex, texSampler, uvLeftUp, 0.0) +
+    textureSampleLevel(tex, texSampler, uvRightUp, 0.0)
+  ) * 0.25;
 }
 
 fn upsampleTent(
@@ -45,17 +44,15 @@ fn upsampleTent(
   uvLeftDown: vec2f,
   uvRightDown: vec2f
 ) -> vec4f {
-  return vec4f(
-    textureSampleLevel(tex, texSampler, uvLeftDown, 0.0).rgb * 0.0625 +
-    textureSampleLevel(tex, texSampler, uvLeft, 0.0).rgb * 0.125 +
-    textureSampleLevel(tex, texSampler, uvRightDown, 0.0).rgb * 0.0625 +
-    textureSampleLevel(tex, texSampler, uvDown, 0.0).rgb * 0.125 +
-    textureSampleLevel(tex, texSampler, uv, 0.0).rgb * 0.25 +
-    textureSampleLevel(tex, texSampler, uvUp, 0.0).rgb * 0.125 +
-    textureSampleLevel(tex, texSampler, uvLeftUp, 0.0).rgb * 0.0625 +
-    textureSampleLevel(tex, texSampler, uvRight, 0.0).rgb * 0.125 +
-    textureSampleLevel(tex, texSampler, uvRightUp, 0.0).rgb * 0.0625,
-    1.0
-  );
+  return
+    textureSampleLevel(tex, texSampler, uvLeftDown, 0.0) * 0.0625 +
+    textureSampleLevel(tex, texSampler, uvLeft, 0.0) * 0.125 +
+    textureSampleLevel(tex, texSampler, uvRightDown, 0.0) * 0.0625 +
+    textureSampleLevel(tex, texSampler, uvDown, 0.0) * 0.125 +
+    textureSampleLevel(tex, texSampler, uv, 0.0) * 0.25 +
+    textureSampleLevel(tex, texSampler, uvUp, 0.0) * 0.125 +
+    textureSampleLevel(tex, texSampler, uvLeftUp, 0.0) * 0.0625 +
+    textureSampleLevel(tex, texSampler, uvRight, 0.0) * 0.125 +
+    textureSampleLevel(tex, texSampler, uvRightUp, 0.0) * 0.0625;
 }
 `;

@@ -8,7 +8,8 @@
  * computed per tap rather than tabulated, so `sigma` and `radius` are plain
  * uniforms.
  *
- * Reference Implementation: https://www.rastergrid.com/blog/2010/09/efficient-gaussian-blur-with-linear-sampling/
+ * Reference Implementation:
+ * https://www.rastergrid.com/blog/2010/09/efficient-gaussian-blur-with-linear-sampling/
  *
  * - `direction`: one texel of `tex` along the blur axis, in UV.
  * - `radius`: texels either side. `3 * sigma` keeps 99.7% of the weight.

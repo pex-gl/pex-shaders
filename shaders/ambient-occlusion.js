@@ -5,7 +5,8 @@
  * model, specular occlusion, and the material's occlusion texture read (which
  * needs `PBRData`).
  *
- * @namespace Module:shaders.ambientOcclusion
+ * @namespace
+ * @alias module:shaders.ambientOcclusion
  */
 
 /**

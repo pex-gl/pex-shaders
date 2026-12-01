@@ -167,7 +167,8 @@
  *   sharp image nor a half-resolution gather describes it, at the cost of not
  *   being a fixed kernel.
  *
- * @namespace Module:shaders.depthOfField
+ * @namespace
+ * @alias module:shaders.depthOfField
  */
 
 /**

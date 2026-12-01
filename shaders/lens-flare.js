@@ -51,7 +51,8 @@
  *   centre is the projection's principal point, dispersion is lateral, and the
  *   streak axes are the diaphragm's.
  *
- * @namespace Module:shaders.lensFlare
+ * @namespace
+ * @alias module:shaders.lensFlare
  */
 
 /**

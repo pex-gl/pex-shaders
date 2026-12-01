@@ -4,7 +4,8 @@
  * Copyright (C) 2011 by Ashima Arts (Simplex noise) Copyright (C) 2011-2016 by
  * Stefan Gustavson (Classic noise and others)
  *
- * @namespace Module:shaders.noise
+ * @namespace
+ * @alias module:shaders.noise
  */
 
 /**

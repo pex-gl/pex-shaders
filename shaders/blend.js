@@ -3,10 +3,10 @@
  *
  * Separable blend modes of a `source` colour over a `backdrop`, per channel.
  *
- * Values are taken as given: the caller picks the space. Normal, add,
- * subtract, multiply, lighten, darken and difference work on linear light at
- * any range; screen, overlay, soft light and hard light are defined on 0–1
- * values, so they expect display-encoded ones.
+ * Values are taken as given: the caller picks the space. Normal, add, subtract,
+ * multiply, lighten, darken and difference work on linear light at any range;
+ * screen, overlay, soft light and hard light are defined on 0–1 values, so they
+ * expect display-encoded ones.
  *
  * Reference Implementation: https://www.w3.org/TR/compositing-1/#blending
  *

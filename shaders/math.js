@@ -1,4 +1,7 @@
-/** @namespace Module:shaders.math */
+/**
+ * @namespace
+ * @alias module:shaders.math
+ */
 
 /**
  * @type {string}

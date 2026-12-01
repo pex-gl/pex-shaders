@@ -21,7 +21,8 @@
  *
  * Updates: Damien Seguin (2023-10, 2026-08)
  *
- * @namespace Module:shaders.gtao
+ * @namespace
+ * @alias module:shaders.gtao
  */
 
 /**

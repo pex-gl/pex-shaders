@@ -106,7 +106,9 @@ Re-export SMAA functions and textures
   - [.alpha](#module_shaders.alpha) : <code>string</code>
   - [.average](#module_shaders.average) : <code>string</code>
   - [.baseColor](#module_shaders.baseColor) : <code>string</code>
-  - [.blur](#module_shaders.blur) : <code>string</code>
+  - [.blend](#module_shaders.blend) : <code>string</code>
+  - [.blurBilateral](#module_shaders.blurBilateral) : <code>string</code>
+  - [.blurGaussian](#module_shaders.blurGaussian) : <code>string</code>
   - [.brdf](#module_shaders.brdf) : <code>string</code>
   - [.clearcoat](#module_shaders.clearcoat) : <code>string</code>
   - [.colorCorrection](#module_shaders.colorCorrection) : <code>string</code>
@@ -179,9 +181,28 @@ Requires `encodeDecode` and `textureCoordinates`. Overrides `DEPTH_PASS_ONLY`
 and `DEPTH_PRE_PASS_ONLY`.
 
 **Kind**: static property of [<code>shaders</code>](#module_shaders)
-<a name="module_shaders.blur"></a>
+<a name="module_shaders.blend"></a>
 
-### shaders.blur : <code>string</code>
+### shaders.blend : <code>string</code>
+
+Blend modes
+
+Separable blend modes of a `source` colour over a `backdrop`, per channel.
+
+Values are taken as given: the caller picks the space. Normal, add, subtract,
+multiply, lighten, darken and difference work on linear light at any range;
+screen, overlay, soft light and hard light are defined on 0–1 values, so they
+expect display-encoded ones.
+
+Reference Implementation: https://www.w3.org/TR/compositing-1/#blending
+
+- `blendSubtract`: clamped at zero.
+- `blendSoftLight`: the W3C formula, not Photoshop's.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.blurBilateral"></a>
+
+### shaders.blurBilateral : <code>string</code>
 
 Bilateral blur
 
@@ -209,6 +230,29 @@ The range term in `weight` falls off with the linear depth difference, so the
 blur stops at a silhouette instead of dragging occlusion over it.
 
 Requires `depthRead`.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.blurGaussian"></a>
+
+### shaders.blurGaussian : <code>string</code>
+
+Gaussian blur
+
+One separable pass: run it along x, then along y.
+
+Each bilinear tap reads two texels at their weight-centred offset, so a
+radius of `r` texels costs `r + 1` fetches instead of `2r + 1`. Weights are
+computed per tap rather than tabulated, so `sigma` and `radius` are plain
+uniforms.
+
+Reference Implementation:
+https://www.rastergrid.com/blog/2010/09/efficient-gaussian-blur-with-linear-sampling/
+
+- `direction`: one texel of `tex` along the blur axis, in UV.
+- `radius`: texels either side. `3 * sigma` keeps 99.7% of the weight.
+- `premultiply`: weight colour by alpha before it is summed. Colour then
+  doesn't bleed out of transparent texels: un-premultiply once, after the
+  last pass.
 
 **Kind**: static property of [<code>shaders</code>](#module_shaders)
 <a name="module_shaders.brdf"></a>

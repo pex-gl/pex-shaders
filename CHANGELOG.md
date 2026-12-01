@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+# [3.0.0-alpha.4](https://github.com/pex-gl/pex-shaders/compare/v3.0.0-alpha.3...v3.0.0-alpha.4) (2026-12-01)
+
+### Features
+
+* add gaussianBlur + add blend + keep alpha in upsample ([9fe1fde](https://github.com/pex-gl/pex-shaders/commit/9fe1fde139856ac609760579b6ca5216fe45737e))
+
 # [3.0.0-alpha.3](https://github.com/pex-gl/pex-shaders/compare/v3.0.0-alpha.2...v3.0.0-alpha.3) (2026-11-03)
 
 ### Bug Fixes

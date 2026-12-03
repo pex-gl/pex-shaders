@@ -21,7 +21,7 @@ import { PCSSCommon, PCSS, PCSSCube } from "./pcss.js";
  * appears. The offset grows as the _light_ direction gets tangent, as there's a
  * larger depth slope to hide.
  *
- * Requires `depthRead` and `math.TWO_PI`.
+ * Requires `depthRead`, `math.TWO_PI` and `noise.interleavedGradient`.
  *
  * @type {string}
  * @alias module:shaders.shadowing

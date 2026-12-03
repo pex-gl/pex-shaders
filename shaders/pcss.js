@@ -30,11 +30,6 @@ const PCSSCommon = /* wgsl */ `
 override PCSS_BLOCKER_SEARCH_NUM_SAMPLES: i32 = 25;
 override PCSS_PCF_NUM_SAMPLES: i32 = 64;
 
-fn interleavedGradientNoise(fragCoord: vec2f) -> f32 {
-  let magic = vec3f(0.06711056, 0.00583715, 52.9829189);
-  return fract(magic.z * fract(dot(fragCoord, magic.xy)));
-}
-
 fn vogelDiskSample(i: i32, count: i32, phase: f32) -> vec2f {
   let GOLDEN_ANGLE = 2.399963229728653;
   let radius = sqrt((f32(i) + 0.5) / f32(count));

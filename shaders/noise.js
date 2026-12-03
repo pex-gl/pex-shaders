@@ -768,4 +768,21 @@ fn snoiseVec4(v: vec4f) -> f32 {
 }
 `;
 
-export { common, perlin, simplex };
+/**
+ * Interleaved gradient noise: one value in [0, 1) per pixel, from its screen
+ * position, with no texture to bind.
+ *
+ * Reference: Jimenez, Next Generation Post Processing in Call of Duty: Advanced
+ * Warfare, SIGGRAPH 2014.
+ *
+ * @type {string}
+ * @alias module:shaders.noise.interleavedGradient
+ */
+const interleavedGradient = /* wgsl */ `
+fn interleavedGradientNoise(fragCoord: vec2f) -> f32 {
+  let magic = vec3f(0.06711056, 0.00583715, 52.9829189);
+  return fract(magic.z * fract(dot(fragCoord, magic.xy)));
+}
+`;
+
+export { common, perlin, simplex, interleavedGradient };

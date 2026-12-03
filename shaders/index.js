@@ -50,6 +50,7 @@ export { default as lut } from "./lut.js";
 export { default as colorCorrection } from "./color-correction.js";
 export { default as blend } from "./blend.js";
 export { default as vignette } from "./vignette.js";
+export { default as dither } from "./dither.js";
 
 export { default as reversibleToneMap } from "./reversible-tone-map.js";
 

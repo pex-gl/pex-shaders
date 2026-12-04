@@ -138,23 +138,23 @@ fn evaluateSheenIBL(
  * Blur width, as a tangent seen from the camera:
  *
  * - The GGX normal lobe is a spherical Gaussian of width `alpha / sqrt(2)`.
- * - Refraction deflects a ray by `ior - 1` times the facet tilt, entering a
- *   rough face and leaving a flat one (Snell's law, small angles). A thin wall
- *   is two uncorrelated rough faces, a prism of their tilt difference: `sqrt(2)`
+ * - Refraction deflects a ray by `ior - 1` times the facet tilt, entering a rough
+ *   face and leaving a flat one (Snell's law, small angles). A thin wall is two
+ *   uncorrelated rough faces, a prism of their tilt difference: `sqrt(2)`
  *   wider.
  * - The spread opens inside the surface, not at the camera, so seen from the
  *   camera it scales by `k`, the distance behind the cone's apex over the
  *   background's clip w.
  *
- * The capture is a Gaussian pyramid: each level adds a `sigma0` blur at half the
- * previous rate, and variances add, so level N is level 0 blurred by
+ * The capture is a Gaussian pyramid: each level adds a `sigma0` blur at half
+ * the previous rate, and variances add, so level N is level 0 blurred by
  * `sigma0 * sqrt((4^N - 1) / 3)` texels.
  *
  * Its alpha holds device depth (`1 - depth` when orthographic), which `k` is
  * affine in, so a level's alpha gives the mean `k` over that level's footprint.
- * One `k` per pixel from a single depth sample jumps at depth edges, and a small
- * highlight crossing one blinks. The footprint depends on `k`: one step from
- * the widest footprint estimates it.
+ * One `k` per pixel from a single depth sample jumps at depth edges, and a
+ * small highlight crossing one blinks. The footprint depends on `k`: one step
+ * from the widest footprint estimates it.
  *
  * `blurScale`: lobe width in texels per unit `alpha`, in units of `sigma0`.
  *
@@ -164,10 +164,12 @@ fn evaluateSheenIBL(
  * Reference Implementations:
  *
  * - Lobe width, Filament `prepareMipmapSSR`, which measures the angle from the
- *   camera: https://github.com/google/filament/blob/main/filament/src/PostProcessManager.cpp
- * - Cone footprint growing with distance from its apex: Amanatides, "Ray
- *   Tracing with Cones", SIGGRAPH 1984.
- * - Thin wall as back-to-back rough faces: https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_materials_transmission
+ *   camera:
+ *   https://github.com/google/filament/blob/main/filament/src/PostProcessManager.cpp
+ * - Cone footprint growing with distance from its apex: Amanatides, "Ray Tracing
+ *   with Cones", SIGGRAPH 1984.
+ * - Thin wall as back-to-back rough faces:
+ *   https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_materials_transmission
  * - https://github.com/KhronosGroup/glTF-Sample-Viewer/blob/6bc1df9c334288fb0d91d2febfddf97ac5dfd045/source/Renderer/shaders/ibl.glsl#L78
  *
  * @private
@@ -261,7 +263,7 @@ fn getIBLVolumeRefraction(
   let surfaceDepth = -(viewMatrix * vec4f(data.positionWorld, 1.0)).z;
   let exitDepth = -(viewMatrix * vec4f(baseRayExit, 1.0)).z;
   let apexDepth = mix(surfaceDepth, exitDepth, 1.0 - 1.0 / data.ior);
-  let maxSigma = abs(data.ior - 1.0) * data.roughness * data.roughness * blurScale;
+  let maxSigma = abs(data.ior - 1.0) * data.refractionRoughness * data.refractionRoughness * blurScale;
   let distanceScale = getTransmissionDistanceScale(baseRefractionCoords, maxSigma, apexDepth, captureTexture, captureTextureSampler, projectionMatrix);
 
   if (USE_DISPERSION) {
@@ -282,7 +284,7 @@ fn getIBLVolumeRefraction(
       refractionCoords /= 2.0;
 
       // Sample framebuffer to get pixel the refracted ray hits for this color channel.
-      transmittedLight[i] = getTransmissionSample(refractionCoords, data.roughness, iors[i], distanceScale, captureTexture, captureTextureSampler, blurScale)[i];
+      transmittedLight[i] = getTransmissionSample(refractionCoords, data.refractionRoughness, iors[i], distanceScale, captureTexture, captureTextureSampler, blurScale)[i];
     }
   } else {
     let transmissionRay = getVolumeTransmissionRay(data.normalWorld, data.viewWorld, data.thickness, data.ior, modelMatrix);
@@ -296,7 +298,7 @@ fn getIBLVolumeRefraction(
     refractionCoords /= 2.0;
 
     // Sample framebuffer to get pixel the refracted ray hits.
-    transmittedLight = getTransmissionSample(refractionCoords, data.roughness, data.ior, distanceScale, captureTexture, captureTextureSampler, blurScale);
+    transmittedLight = getTransmissionSample(refractionCoords, data.refractionRoughness, data.ior, distanceScale, captureTexture, captureTextureSampler, blurScale);
   }
 
   let attenuatedColor = applyVolumeAttenuation(transmittedLight.xyz, transmissionRayLength, data.attenuationColor, data.attenuationDistance);

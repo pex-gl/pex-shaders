@@ -31,6 +31,7 @@ export { default as normalPerturb } from "./normal-perturb.js";
 export { default as metallicRoughness } from "./metallic-roughness.js";
 export { default as specular } from "./specular.js";
 export { default as specularGlossiness } from "./specular-glossiness.js";
+export { default as specularAntiAliasing } from "./specular-anti-aliasing.js";
 export { default as clearcoat } from "./clearcoat.js";
 export { default as sheenColor } from "./sheen-color.js";
 export { default as transmission } from "./transmission.js";

@@ -135,23 +135,90 @@ fn evaluateSheenIBL(
 /**
  * Transmission sample from the captured framebuffer.
  *
- * https://github.com/KhronosGroup/glTF-Sample-Viewer/blob/6bc1df9c334288fb0d91d2febfddf97ac5dfd045/source/Renderer/shaders/ibl.glsl#L78
+ * Blur width, as a tangent seen from the camera:
+ *
+ * - The GGX normal lobe is a spherical Gaussian of width `alpha / sqrt(2)`.
+ * - Refraction deflects a ray by `ior - 1` times the facet tilt, entering a
+ *   rough face and leaving a flat one (Snell's law, small angles). A thin wall
+ *   is two uncorrelated rough faces, a prism of their tilt difference: `sqrt(2)`
+ *   wider.
+ * - The spread opens inside the surface, not at the camera, so seen from the
+ *   camera it scales by `k`, the distance behind the cone's apex over the
+ *   background's clip w.
+ *
+ * The capture is a Gaussian pyramid: each level adds a `sigma0` blur at half the
+ * previous rate, and variances add, so level N is level 0 blurred by
+ * `sigma0 * sqrt((4^N - 1) / 3)` texels.
+ *
+ * Its alpha holds device depth (`1 - depth` when orthographic), which `k` is
+ * affine in, so a level's alpha gives the mean `k` over that level's footprint.
+ * One `k` per pixel from a single depth sample jumps at depth edges, and a small
+ * highlight crossing one blinks. The footprint depends on `k`: one step from
+ * the widest footprint estimates it.
+ *
+ * `blurScale`: lobe width in texels per unit `alpha`, in units of `sigma0`.
  *
  * `uv` flips y: `fragCoord` comes from `ndc * 0.5 + 0.5` (bottom-origin), the
- * grab texture is top-origin (written by fragment position).
+ * capture is top-origin (written by fragment position).
+ *
+ * Reference Implementations:
+ *
+ * - Lobe width, Filament `prepareMipmapSSR`, which measures the angle from the
+ *   camera: https://github.com/google/filament/blob/main/filament/src/PostProcessManager.cpp
+ * - Cone footprint growing with distance from its apex: Amanatides, "Ray
+ *   Tracing with Cones", SIGGRAPH 1984.
+ * - Thin wall as back-to-back rough faces: https://github.com/KhronosGroup/glTF/tree/main/extensions/2.0/Khronos/KHR_materials_transmission
+ * - https://github.com/KhronosGroup/glTF-Sample-Viewer/blob/6bc1df9c334288fb0d91d2febfddf97ac5dfd045/source/Renderer/shaders/ibl.glsl#L78
  *
  * @private
  */
 const getTransmissionSample = /* wgsl */ `
+fn getTransmissionLod(sigma: f32) -> f32 {
+  return 0.5 * log2(1.0 + 3.0 * sigma * sigma);
+}
+
+fn getTransmissionDistanceScale(
+  fragCoord: vec2f,
+  maxSigma: f32,
+  apexDepth: f32,
+  captureTexture: texture_2d<f32>,
+  captureTextureSampler: sampler,
+  projectionMatrix: mat4x4f
+) -> f32 {
+  let uv = vec2f(fragCoord.x, 1.0 - fragCoord.y);
+  let P = projectionMatrix;
+
+  // k = (d - apexDepth) / w at device depth z, with view depth d and clip w
+  // solved from z = clip z / clip w, as k0 + k1 * z. Perspective gives
+  // 1 - apexDepth / d, orthographic d - apexDepth.
+  let determinant = P[2][2] * P[3][3] - P[2][3] * P[3][2];
+  var k0 = (P[3][2] - apexDepth * P[2][2]) / determinant;
+  var k1 = (apexDepth * P[2][3] - P[3][3]) / determinant;
+  // Orthographic captures store 1 - z, for precision.
+  if (P[2][3] == 0.0) {
+    k0 += k1;
+    k1 = -k1;
+  }
+
+  let estimatedDepth = textureSampleLevel(captureTexture, captureTextureSampler, uv, getTransmissionLod(maxSigma)).a;
+  // Clamped after averaging. Above 1 is orthographic, which has no angle for
+  // the spread to open over: capped at a distant background's blur.
+  let estimatedK = saturate(k0 + k1 * estimatedDepth);
+  let depth = textureSampleLevel(captureTexture, captureTextureSampler, uv, getTransmissionLod(maxSigma * estimatedK)).a;
+  return saturate(k0 + k1 * depth);
+}
+
 fn getTransmissionSample(
   fragCoord: vec2f,
   roughness: f32,
   ior: f32,
+  distanceScale: f32,
   captureTexture: texture_2d<f32>,
   captureTextureSampler: sampler,
-  viewportSize: vec2f
+  blurScale: f32
 ) -> vec3f {
-  let framebufferLod = log2(viewportSize.x) * applyIorToRoughness(roughness, ior);
+  let sigma = abs(ior - 1.0) * roughness * roughness * distanceScale * blurScale;
+  let framebufferLod = getTransmissionLod(sigma);
   let uv = vec2f(fragCoord.x, 1.0 - fragCoord.y);
   return textureBicubic(captureTexture, captureTextureSampler, uv, framebufferLod).xyz;
 }
@@ -171,6 +238,7 @@ fn getIBLVolumeRefraction(
   Fr: vec3f,
   captureTexture: texture_2d<f32>,
   captureTextureSampler: sampler,
+  captureBlurSigma: f32,
   viewportSize: vec2f,
   modelMatrix: mat4x4f,
   projectionMatrix: mat4x4f,
@@ -178,6 +246,23 @@ fn getIBLVolumeRefraction(
 ) -> vec3f {
   var transmittedLight: vec3f;
   var transmissionRayLength: f32;
+
+  // A texel spans 2 / (P[1][1] * height) at unit clip w, so the blur is the
+  // same angle at any resolution.
+  let blurScale = select(sqrt(2.0), 1.0, USE_VOLUME) * abs(projectionMatrix[1][1]) * viewportSize.y / (2.0 * sqrt(2.0) * captureBlurSigma);
+
+  // Distance scale from the base ior's ray, shared by every dispersion channel:
+  // they read nearly the same footprint.
+  let baseRayExit = data.positionWorld + getVolumeTransmissionRay(data.normalWorld, data.viewWorld, data.thickness, data.ior, modelMatrix);
+  let baseNdcPos = projectionMatrix * viewMatrix * vec4f(baseRayExit, 1.0);
+  let baseRefractionCoords = (baseNdcPos.xy / baseNdcPos.w + 1.0) / 2.0;
+  // Inside the medium the spread grows by 1 - 1 / ior of the ior - 1 outside:
+  // the same footprint as a cone from an apex that far into the volume.
+  let surfaceDepth = -(viewMatrix * vec4f(data.positionWorld, 1.0)).z;
+  let exitDepth = -(viewMatrix * vec4f(baseRayExit, 1.0)).z;
+  let apexDepth = mix(surfaceDepth, exitDepth, 1.0 - 1.0 / data.ior);
+  let maxSigma = abs(data.ior - 1.0) * data.roughness * data.roughness * blurScale;
+  let distanceScale = getTransmissionDistanceScale(baseRefractionCoords, maxSigma, apexDepth, captureTexture, captureTextureSampler, projectionMatrix);
 
   if (USE_DISPERSION) {
     // Dispersion will spread out the ior values for each r,g,b channel
@@ -197,7 +282,7 @@ fn getIBLVolumeRefraction(
       refractionCoords /= 2.0;
 
       // Sample framebuffer to get pixel the refracted ray hits for this color channel.
-      transmittedLight[i] = getTransmissionSample(refractionCoords, data.roughness, iors[i], captureTexture, captureTextureSampler, viewportSize)[i];
+      transmittedLight[i] = getTransmissionSample(refractionCoords, data.roughness, iors[i], distanceScale, captureTexture, captureTextureSampler, blurScale)[i];
     }
   } else {
     let transmissionRay = getVolumeTransmissionRay(data.normalWorld, data.viewWorld, data.thickness, data.ior, modelMatrix);
@@ -211,7 +296,7 @@ fn getIBLVolumeRefraction(
     refractionCoords /= 2.0;
 
     // Sample framebuffer to get pixel the refracted ray hits.
-    transmittedLight = getTransmissionSample(refractionCoords, data.roughness, data.ior, captureTexture, captureTextureSampler, viewportSize);
+    transmittedLight = getTransmissionSample(refractionCoords, data.roughness, data.ior, distanceScale, captureTexture, captureTextureSampler, blurScale);
   }
 
   let attenuatedColor = applyVolumeAttenuation(transmittedLight.xyz, transmissionRayLength, data.attenuationColor, data.attenuationDistance);
@@ -235,12 +320,13 @@ fn EvaluateTransmission(
   data: ptr<function, PBRData>,
   captureTexture: texture_2d<f32>,
   captureTextureSampler: sampler,
+  captureBlurSigma: f32,
   viewportSize: vec2f,
   modelMatrix: mat4x4f,
   projectionMatrix: mat4x4f,
   viewMatrix: mat4x4f
 ) {
-  var Ft = getIBLVolumeRefraction(data, data.FssEss, captureTexture, captureTextureSampler, viewportSize, modelMatrix, projectionMatrix, viewMatrix);
+  var Ft = getIBLVolumeRefraction(data, data.FssEss, captureTexture, captureTextureSampler, captureBlurSigma, viewportSize, modelMatrix, projectionMatrix, viewMatrix);
   Ft *= data.transmission;
   // Scale the accumulated indirect diffuse (probe + none) by the opaque fraction.
   data.indirectDiffuse *= (1.0 - data.transmission);

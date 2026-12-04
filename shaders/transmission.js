@@ -29,19 +29,6 @@ fn getTransmissionTextured(
 `;
 
 /**
- * Roughness scaled with IOR, so that an IOR of 1.0 results in no microfacet
- * refraction and an IOR of 1.5 results in the default amount of microfacet
- * refraction.
- *
- * @private
- */
-const applyIorToRoughness = /* wgsl */ `
-fn applyIorToRoughness(roughness: f32, ior: f32) -> f32 {
-  return roughness * saturateF32(ior * 2.0 - 2.0);
-}
-`;
-
-/**
  * Refracted ray through the volume.
  *
  * `modelScale` is the rotation-independent scaling of the model matrix, as the
@@ -357,7 +344,6 @@ fn textureBicubic(tex: texture_2d<f32>, texSampler: sampler, uv: vec2f, lod: f32
 export default /* wgsl */ `
 ${getTransmission}
 ${getTransmissionTextured}
-${applyIorToRoughness}
 ${getVolumeTransmissionRay}
 ${isInfF32}
 ${applyVolumeAttenuation}

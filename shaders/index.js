@@ -4,6 +4,7 @@ export * as math from "./math.js";
 export * as noise from "./noise.js";
 
 export { default as encodeDecode } from "./encode-decode.js";
+export { default as gamut } from "./gamut.js";
 export { default as luma } from "./luma.js";
 export { default as luminance } from "./luminance.js";
 export { default as average } from "./average.js";
@@ -54,6 +55,7 @@ export { default as vignette } from "./vignette.js";
 export { default as dither } from "./dither.js";
 
 export { default as reversibleToneMap } from "./reversible-tone-map.js";
+export { default as highlights } from "./highlights.js";
 
 export { default as threshold } from "./threshold.js";
 export { default as downsample } from "./downsample.js";

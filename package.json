@@ -42,8 +42,8 @@
     "webgpu@0.4.0": true
   },
   "dependencies": {
-    "wgsl-smaa": "^1.0.0",
-    "wgsl-tone-map": "^1.0.1"
+    "wgsl-smaa": "^2.0.0",
+    "wgsl-tone-map": "^2.0.0"
   },
   "devDependencies": {
     "webgpu": "^0.6.2"

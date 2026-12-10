@@ -9,8 +9,11 @@
  * `FILM_GRAIN_QUALITY`: 0 = Random, 1 = Large Film Grain Lottes, 2 = Upitis
  * with periodic simplex noise.
  *
- * Requires `math.random`, `math.saturate`, `noise.common` and `noise.perlin`.
- * Overrides `FILM_GRAIN_QUALITY`.
+ * `luma` is expected in [0, 1]. The result isn't clipped: `color` can hold
+ * values above 1, and dark ones can end up negative.
+ *
+ * Requires `math.random`, `noise.common` and `noise.perlin`. Overrides
+ * `FILM_GRAIN_QUALITY`.
  *
  * @type {string}
  * @alias module:shaders.filmGrain
@@ -128,6 +131,6 @@ fn filmGrain(
   }
 
   let luminance = mix(0.0, luma, luminanceIntensity);
-  return saturateVec3(color + mix(noise, vec3f(0.0), pow(luminance + smoothstep(0.2, 0.0, luminance), 4.0)) * intensity);
+  return color + mix(noise, vec3f(0.0), pow(luminance + smoothstep(0.2, 0.0, luminance), 4.0)) * intensity;
 }
 `;

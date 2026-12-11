@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+# [3.0.0-alpha.5](https://github.com/pex-gl/pex-shaders/compare/v3.0.0-alpha.4...v3.0.0-alpha.5) (2026-12-11)
+
+### Bug Fixes
+
+* make gaussianBlur exact at any phase and at texture edges ([fc56261](https://github.com/pex-gl/pex-shaders/commit/fc5626110e803c777615d6e08cbfa5b6115af35f))
+
+### Features
+
+* add dither ([c5863f0](https://github.com/pex-gl/pex-shaders/commit/c5863f035fed053e7ce4443e7bdbbb93a9af2463))
+* add gamut and highlights chunks ([7279b89](https://github.com/pex-gl/pex-shaders/commit/7279b897e080bcb52a7cc0d64e4d068ad21f8703))
+* add specular anti-aliasing ([978f341](https://github.com/pex-gl/pex-shaders/commit/978f34113f59c639101383bde31d208668696808))
+* blur transmission by refracted lobe width and distance behind the surface ([fac13b2](https://github.com/pex-gl/pex-shaders/commit/fac13b2d2cd95c857fd2c806e1008c447a5cd1ed))
+* keep highlights above 1 in screen, overlay, soft light and hard light ([0ad0f46](https://github.com/pex-gl/pex-shaders/commit/0ad0f46ca547ecec67bd2fded6964d7c13aa6bb3))
+
 # [3.0.0-alpha.4](https://github.com/pex-gl/pex-shaders/compare/v3.0.0-alpha.3...v3.0.0-alpha.4) (2026-12-01)
 
 ### Features

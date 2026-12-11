@@ -20,7 +20,6 @@
  *
  * - https://www.rastergrid.com/blog/2010/09/efficient-gaussian-blur-with-linear-sampling/
  * - Knutsson and Westin, "Normalized and Differential Convolution", 1993.
- *
  * - `direction`: one texel of `tex` along the blur axis, in UV.
  * - `radius`: texels either side. `3 * sigma` keeps 99.7% of the weight.
  * - `premultiply`: weight colour by alpha before it is summed. Colour then

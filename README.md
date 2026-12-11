@@ -118,6 +118,7 @@ Re-export SMAA functions and textures
   - [.depthRead](#module_shaders.depthRead) : <code>string</code>
   - [.depthUnpack](#module_shaders.depthUnpack) : <code>string</code>
   - [.direct](#module_shaders.direct) : <code>string</code>
+  - [.dither](#module_shaders.dither) : <code>string</code>
   - [.downsample](#module_shaders.downsample) : <code>string</code>
   - [.emissive](#module_shaders.emissive) : <code>string</code>
   - [.encodeDecode](#module_shaders.encodeDecode) : <code>string</code>
@@ -125,6 +126,8 @@ Re-export SMAA functions and textures
   - [.filmGrain](#module_shaders.filmGrain) : <code>string</code>
   - [.fog](#module_shaders.fog) : <code>string</code>
   - [.fxaa](#module_shaders.fxaa) : <code>string</code>
+  - [.gamut](#module_shaders.gamut) : <code>string</code>
+  - [.highlights](#module_shaders.highlights) : <code>string</code>
   - [.indirect](#module_shaders.indirect) : <code>string</code>
   - [.lightAmbient](#module_shaders.lightAmbient) : <code>string</code>
   - [.lightArea](#module_shaders.lightArea) : <code>string</code>
@@ -144,6 +147,7 @@ Re-export SMAA functions and textures
   - [.sharpen](#module_shaders.sharpen) : <code>string</code>
   - [.sheenColor](#module_shaders.sheenColor) : <code>string</code>
   - [.sky](#module_shaders.sky) : <code>string</code>
+  - [.specularAntiAliasing](#module_shaders.specularAntiAliasing) : <code>string</code>
   - [.specularGlossiness](#module_shaders.specularGlossiness) : <code>string</code>
   - [.specular](#module_shaders.specular) : <code>string</code>
   - [.taa](#module_shaders.taa) : <code>string</code>
@@ -192,7 +196,9 @@ Separable blend modes of a `source` colour over a `backdrop`, per channel.
 Values are taken as given: the caller picks the space. Normal, add, subtract,
 multiply, lighten, darken and difference work on linear light at any range;
 screen, overlay, soft light and hard light are defined on 0–1 values, so they
-expect display-encoded ones.
+expect display-encoded ones. Above 1, they stay continuous and keep
+highlights: screen falls back to `max`, which hard light inherits, and
+overlay and soft light keep the backdrop.
 
 Reference Implementation: https://www.w3.org/TR/compositing-1/#blending
 
@@ -240,14 +246,23 @@ Gaussian blur
 
 One separable pass: run it along x, then along y.
 
-Each bilinear tap reads two texels at their weight-centred offset, so a
-radius of `r` texels costs `r + 1` fetches instead of `2r + 1`. Weights are
-computed per tap rather than tabulated, so `sigma` and `radius` are plain
+Each bilinear tap reads two adjacent texels at their weight-centred offset,
+so a radius of `r` texels costs `r + 1` fetches instead of `2r + 1`. Weights
+are computed per tap rather than tabulated, so `sigma` and `radius` are plain
 uniforms.
 
-Reference Implementation:
-https://www.rastergrid.com/blog/2010/09/efficient-gaussian-blur-with-linear-sampling/
+Pairs are formed from the texel at or left of `uv`, not around it: when the
+output is smaller than `tex`, `uv` falls between texels, and fixed pair
+offsets then land each tap at the wrong fraction and comb the kernel.
 
+Texels outside `tex` get no weight, rather than repeating the edge as a
+clamped sampler would: once the kernel is wider than the texture, clamping
+makes the edge dominate, and the result drifts from the mean.
+
+Reference Implementations:
+
+- https://www.rastergrid.com/blog/2010/09/efficient-gaussian-blur-with-linear-sampling/
+- Knutsson and Westin, "Normalized and Differential Convolution", 1993.
 - `direction`: one texel of `tex` along the blur axis, in UV.
 - `radius`: texels either side. `3 * sigma` keeps 99.7% of the weight.
 - `premultiply`: weight colour by alpha before it is summed. Colour then
@@ -380,6 +395,21 @@ Overrides `USE_SHEEN`, `USE_CLEARCOAT`, `USE_NORMAL_TEXTURE`,
 `USE_TRANSMISSION`.
 
 **Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.dither"></a>
+
+### shaders.dither : <code>string</code>
+
+Dither
+
+Triangular ±1 LSB noise, so the rounding error stops following the signal and
+smooth gradients stop banding. Apply to the encoded value about to be
+written, where the steps are even. `levels` is the target's `2^bits - 1` (255
+for 8-bit). `frame` offsets the pattern so it averages out over time; pass 0
+for a static one.
+
+Requires `math.saturate` and `noise.interleavedGradient`.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
 <a name="module_shaders.downsample"></a>
 
 ### shaders.downsample : <code>string</code>
@@ -451,8 +481,11 @@ Reference Implementations:
 `FILM_GRAIN_QUALITY`: 0 = Random, 1 = Large Film Grain Lottes, 2 = Upitis
 with periodic simplex noise.
 
-Requires `math.random`, `math.saturate`, `noise.common` and `noise.perlin`.
-Overrides `FILM_GRAIN_QUALITY`.
+`luma` is expected in [0, 1]. The result isn't clipped: `color` can hold
+values above 1, and dark ones can end up negative.
+
+Requires `math.random`, `noise.common` and `noise.perlin`. Overrides
+`FILM_GRAIN_QUALITY`.
 
 **Kind**: static property of [<code>shaders</code>](#module_shaders)
 <a name="module_shaders.fog"></a>
@@ -493,6 +526,41 @@ quality.
 
 Requires a `readLumaTexture(tex, texSampler, uv) -> f32` function from the
 composing shader.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.gamut"></a>
+
+### shaders.gamut : <code>string</code>
+
+Gamut
+
+Conversions between linear RGB of different primaries, all with a D65 white:
+sRGB (ITU-R BT.709), Display P3 (SMPTE EG 432-1) and Rec. 2020 (ITU-R
+BT.2020). Colors outside of the target gamut get negative components.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.highlights"></a>
+
+### shaders.highlights : <code>string</code>
+
+Highlights
+
+Filter values above 1 without letting them dominate the average, which would
+leave the edge of a highlight jagged. Compress, filter, then expand.
+
+Based on:
+
+- "Tone Mapping", Brian Karis: tone map, average, then invert.
+  https://graphicrants.blogspot.com/2013/12/tone-mapping.html
+- "Optimized Reversible Tonemapper for Resolve", Timothy Lottes: scale by the
+  largest channel, so the weight doesn't depend on hue.
+  https://gpuopen.com/learn/optimized-reversible-tonemapper-for-resolve/
+
+Modified to leave values up to 1 as is, so they filter as in SDR: the same `x
+/ (1 + x)` curve only applies to the part above 1, `1 + (x - 1) / x`, which
+tends to 2. `reversibleToneMap` is the original, over the whole range.
+
+Requires `math.max3` and `math.saturate`.
 
 **Kind**: static property of [<code>shaders</code>](#module_shaders)
 <a name="module_shaders.indirect"></a>
@@ -786,7 +854,7 @@ receiver, which is where the receiver-plane bias degenerates and acne
 appears. The offset grows as the _light_ direction gets tangent, as there's a
 larger depth slope to hide.
 
-Requires `depthRead` and `math.TWO_PI`.
+Requires `depthRead`, `math.TWO_PI` and `noise.interleavedGradient`.
 
 **Kind**: static property of [<code>shaders</code>](#module_shaders)
 <a name="module_shaders.sharpen"></a>
@@ -881,6 +949,23 @@ for molecules.
 `zenithAngle` is cut off at 90° to avoid a singularity in `divider`.
 
 Requires `math.PI` and `math.saturate`.
+
+**Kind**: static property of [<code>shaders</code>](#module_shaders)
+<a name="module_shaders.specularAntiAliasing"></a>
+
+### shaders.specularAntiAliasing : <code>string</code>
+
+Specular anti-aliasing
+
+Widens roughness by the normal's variance across the pixel, so highlights
+narrower than a pixel stop flickering.
+
+Reference Implementations:
+
+- Kaplanyan, Hill, Patney and Lefohn, "Filtering Distributions of Normals for
+  Shading Antialiasing", HPG 2016.
+- Tokuyoshi and Kaplanyan, "Improved Geometric Specular Antialiasing", I3D 2019.
+- https://github.com/google/filament/blob/main/shaders/src/surface_lighting.fs
 
 **Kind**: static property of [<code>shaders</code>](#module_shaders)
 <a name="module_shaders.specularGlossiness"></a>

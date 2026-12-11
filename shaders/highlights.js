@@ -12,8 +12,8 @@
  *   largest channel, so the weight doesn't depend on hue.
  *   https://gpuopen.com/learn/optimized-reversible-tonemapper-for-resolve/
  *
- * Modified to leave values up to 1 as is, so they filter as in SDR: the same
- * `x / (1 + x)` curve only applies to the part above 1, `1 + (x - 1) / x`, which
+ * Modified to leave values up to 1 as is, so they filter as in SDR: the same `x
+ * / (1 + x)` curve only applies to the part above 1, `1 + (x - 1) / x`, which
  * tends to 2. `reversibleToneMap` is the original, over the whole range.
  *
  * Requires `math.max3` and `math.saturate`.

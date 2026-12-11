@@ -22,6 +22,7 @@ struct PBRData {
   metallic: f32,
   roughness: f32,
   linearRoughness: f32,
+  refractionRoughness: f32,
   ior: f32,
   f0: vec3f,
   f90: vec3f,

@@ -6,7 +6,9 @@
  * Values are taken as given: the caller picks the space. Normal, add, subtract,
  * multiply, lighten, darken and difference work on linear light at any range;
  * screen, overlay, soft light and hard light are defined on 0–1 values, so they
- * expect display-encoded ones.
+ * expect display-encoded ones. Above 1, they stay continuous and keep
+ * highlights: screen falls back to `max`, which hard light inherits, and
+ * overlay and soft light keep the backdrop.
  *
  * Reference Implementation: https://www.w3.org/TR/compositing-1/#blending
  *
@@ -34,7 +36,11 @@ fn blendMultiply(backdrop: vec3f, source: vec3f) -> vec3f {
 }
 
 fn blendScreen(backdrop: vec3f, source: vec3f) -> vec3f {
-  return 1.0 - (1.0 - backdrop) * (1.0 - source);
+  return select(
+    max(backdrop, source),
+    1.0 - (1.0 - backdrop) * (1.0 - source),
+    (backdrop <= vec3f(1.0)) & (source <= vec3f(1.0))
+  );
 }
 
 fn blendHardLight(backdrop: vec3f, source: vec3f) -> vec3f {
@@ -46,7 +52,11 @@ fn blendHardLight(backdrop: vec3f, source: vec3f) -> vec3f {
 }
 
 fn blendOverlay(backdrop: vec3f, source: vec3f) -> vec3f {
-  return blendHardLight(source, backdrop);
+  return select(
+    blendHardLight(source, backdrop),
+    backdrop,
+    backdrop > vec3f(1.0)
+  );
 }
 
 fn blendSoftLight(backdrop: vec3f, source: vec3f) -> vec3f {
@@ -55,11 +65,12 @@ fn blendSoftLight(backdrop: vec3f, source: vec3f) -> vec3f {
     ((16.0 * backdrop - 12.0) * backdrop + 4.0) * backdrop,
     backdrop <= vec3f(0.25)
   );
-  return select(
+  let blended = select(
     backdrop + (2.0 * source - 1.0) * (d - backdrop),
     backdrop - (1.0 - 2.0 * source) * backdrop * (1.0 - backdrop),
     source <= vec3f(0.5)
   );
+  return select(blended, backdrop, backdrop > vec3f(1.0));
 }
 
 fn blendLighten(backdrop: vec3f, source: vec3f) -> vec3f {

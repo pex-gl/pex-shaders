@@ -17,11 +17,11 @@ import { shadersModule, requestDevice, reportCompilation } from "./stubs.js";
 
 Object.assign(globalThis, globals);
 
-// Half the width of the capture texture's mip chain, so getTransmissionSample's
-// log2(viewportSize.x) * roughness lod stays inside it — textureBicubic reads
+// Enough mips for getTransmissionLod at roughness 1: textureBicubic reads
 // dimensions at lod + 1, which is out of range past the last mip.
 const CAPTURE_SIZE = 16;
 const VIEWPORT_SIZE = 8;
+const CAPTURE_BLUR_SIGMA = 1;
 
 // A metal with f0 = 1 has Favg = 1, so FmsEms collapses to Ems and the total
 // telescopes to (A + B) + (1 - (A + B)) = 1 whatever EnvBRDFApproxAB returns:
@@ -65,6 +65,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   data.attenuationColor = c.attenuationColor.xyz;
   data.roughness = c.params.x;
   data.linearRoughness = c.params.x * c.params.x;
+  data.refractionRoughness = c.params.x;
   data.NdotV = c.params.y;
   data.transmission = c.params.z;
   data.thickness = c.params.w;
@@ -90,7 +91,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   EvaluateLightProbe(&data, data.ao, IDENTITY3, 1.0, envMap, envMapSampler, 1.0, sh);
 
   if (data.transmission > 0.0) {
-    EvaluateTransmission(&data, captureTexture, captureTextureSampler, vec2f(${VIEWPORT_SIZE}.0), IDENTITY4, IDENTITY4, IDENTITY4);
+    EvaluateTransmission(&data, captureTexture, captureTextureSampler, ${CAPTURE_BLUR_SIGMA}.0, vec2f(${VIEWPORT_SIZE}.0), IDENTITY4, IDENTITY4, IDENTITY4);
   }
 
   results[id.x] = vec4f(data.indirectDiffuse + data.indirectSpecular + data.transmitted, 0.0);
